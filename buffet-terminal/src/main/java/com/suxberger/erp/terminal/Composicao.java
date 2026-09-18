@@ -31,6 +31,9 @@ import com.suxberger.erp.terminal.sessao.SessaoOperador;
 import com.suxberger.erp.terminal.sessao.VigiaDeInatividade;
 import com.suxberger.erp.terminal.telas.comum.TelaEmConstrucao;
 import com.suxberger.erp.terminal.telas.comum.TelaReconexao;
+import com.suxberger.erp.terminal.telas.terminais.ServicoDeTerminaisHttp;
+import com.suxberger.erp.terminal.telas.terminais.TelaTerminais;
+import com.suxberger.erp.terminal.telas.terminais.TerminaisViewModel;
 import com.suxberger.erp.terminal.ui.Tarefas;
 import java.io.IOException;
 import java.net.URI;
@@ -70,6 +73,8 @@ class Composicao {
     private final DescobertaHardware descoberta = new DescobertaHardwareSimulada();
 
     private ClienteWs ws;
+    private ClienteApi api;
+    private Navegador navegador;
 
     Composicao(JanelaPrincipal janela, Path arquivo) {
         this.janela = janela;
@@ -135,6 +140,7 @@ class Composicao {
             return mapa;
         };
         ClienteApi api = new ClienteApi(configuracao.servidor(), json, cabecalhos, monitor);
+        this.api = api;
         CentralDeNotificacoes notificacoes = new CentralDeNotificacoes(Platform::runLater, json);
         ws = new ClienteWs(configuracao.enderecoWebSocket(), json, cabecalhos, new ClienteWs.Ouvinte() {
             @Override
@@ -155,6 +161,7 @@ class Composicao {
                 tarefas,
                 this::criarTela,
                 () -> voltarAoPareamento(configuracao));
+        this.navegador = navegador;
         // Roda na thread de reconexão: aplica o hardware (pode abrir portas) e informa o que foi detectado.
         monitor.definirConector(new ConectorServidor(api, ws, recebida -> {
             hardware.aplicar(recebida);
@@ -220,7 +227,11 @@ class Composicao {
     }
 
     private Tela criarTela(Modulo modulo) {
-        return new TelaEmConstrucao(modulo.titulo());
+        return switch (modulo) {
+            case TERMINAIS ->
+                new TelaTerminais(new TerminaisViewModel(new ServicoDeTerminaisHttp(api), tarefas, navegador.erros()));
+            default -> new TelaEmConstrucao(modulo.titulo());
+        };
     }
 
     /** O servidor não reconhece mais este terminal: apaga as credenciais locais e volta ao pareamento. */
