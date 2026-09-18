@@ -1,13 +1,13 @@
-package com.suxberger.erp;
+package com.suxberger.erp.servidor;
 
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 
 @SpringBootApplication
-public class ErpApplication {
+public class ServidorApplication {
 
     public static void main(String[] args) {
-        SpringApplication.run(ErpApplication.class, args);
+        SpringApplication.run(ServidorApplication.class, args);
     }
 
 }
