@@ -1,4 +1,4 @@
-package com.suxberger.erp.servidor.plataforma;
+package com.suxberger.erp.servidor.plataforma.seguranca;
 
 import static org.assertj.core.api.Assertions.assertThat;
 

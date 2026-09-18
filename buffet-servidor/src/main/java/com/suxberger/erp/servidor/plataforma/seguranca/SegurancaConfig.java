@@ -1,4 +1,4 @@
-package com.suxberger.erp.servidor.plataforma;
+package com.suxberger.erp.servidor.plataforma.seguranca;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
