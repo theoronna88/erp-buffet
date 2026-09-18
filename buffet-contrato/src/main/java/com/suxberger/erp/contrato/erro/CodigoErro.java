@@ -32,7 +32,8 @@ public enum CodigoErro {
     NOME_EM_USO(409),
     PAPEL_DE_SISTEMA(422),
     PAPEL_EM_USO(409),
-    CONFIGURACAO_INVALIDA(422);
+    CONFIGURACAO_INVALIDA(422),
+    IMPRESSORA_EM_USO(409);
 
     private final int statusHttp;
 
