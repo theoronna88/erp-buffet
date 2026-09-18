@@ -25,6 +25,8 @@ public final class NomesDePermissao {
             case CONFIGURAR_TERMINAIS -> "Terminais e hardware (técnico)";
             case TESTAR_HARDWARE -> "Testar hardware (técnico)";
             case APROVAR_FECHAMENTO_CAIXA -> "Aprovar fechamento de caixa que não bateu";
+            case GERENCIAR_ESTOQUE -> "Estoque e fichas técnicas";
+            case REGISTRAR_PRODUCAO -> "Lançar produção e sobras";
         };
     }
 }

@@ -63,7 +63,11 @@ public enum CodigoErro {
     SALDO_INSUFICIENTE(422),
     /** O caixa não bateu em alguma forma de pagamento: é preciso justificar. */
     JUSTIFICATIVA_OBRIGATORIA(422),
-    CAIXA_AGUARDANDO_APROVACAO(409);
+    CAIXA_AGUARDANDO_APROVACAO(409),
+
+    // Estoque e produção
+    INSUMO_INVALIDO(422),
+    FICHA_TECNICA_INVALIDA(422);
 
     private final int statusHttp;
 

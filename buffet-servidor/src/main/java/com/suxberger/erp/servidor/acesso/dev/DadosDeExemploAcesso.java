@@ -38,6 +38,7 @@ class DadosDeExemploAcesso implements ApplicationRunner {
     static final UUID PAPEL_CAIXA = UUID.fromString("01920000-0000-7000-8000-000000000002");
     static final UUID PAPEL_GERENTE = UUID.fromString("01920000-0000-7000-8000-000000000003");
     static final UUID PAPEL_SUPORTE = UUID.fromString("01920000-0000-7000-8000-000000000004");
+    static final UUID PAPEL_COZINHA = UUID.fromString("01920000-0000-7000-8000-000000000005");
 
     static final UUID TERMINAL_BALANCA = UUID.fromString("01920000-0000-7000-8000-0000000000d1");
     static final UUID TERMINAL_CAIXA = UUID.fromString("01920000-0000-7000-8000-0000000000d2");
@@ -64,6 +65,7 @@ class DadosDeExemploAcesso implements ApplicationRunner {
         operador("01920000-0000-7000-8000-0000000000a2", "Carlos (Caixa)", "2222", PAPEL_CAIXA);
         operador("01920000-0000-7000-8000-0000000000a3", "Gabriela (Gerente)", "3333", PAPEL_GERENTE);
         operador("01920000-0000-7000-8000-0000000000a4", "Sérgio (Suporte)", "4444", PAPEL_SUPORTE);
+        operador("01920000-0000-7000-8000-0000000000a5", "Cida (Cozinha)", "5555", PAPEL_COZINHA);
 
         terminal(TERMINAL_BALANCA, "Balança", "dev-chave-terminal-1", TelaInicial.BALANCA);
         terminal(TERMINAL_CAIXA, "Caixa", "dev-chave-terminal-2", TelaInicial.CAIXA);
@@ -91,7 +93,7 @@ class DadosDeExemploAcesso implements ApplicationRunner {
                 new ConfiguracaoImpressao(TERMICA_CAIXA, TERMICA_CAIXA, A4_ESCRITORIO),
                 new ConfiguracaoGaveta(TERMICA_CAIXA),
                 List.of());
-        log.info("Perfil dev: dados de exemplo de acesso prontos (PINs 1111, 2222, 3333, 4444)");
+        log.info("Perfil dev: dados de exemplo de acesso prontos (PINs 1111, 2222, 3333, 4444, 5555)");
     }
 
     private void operador(String id, String nome, String pin, UUID papel) {

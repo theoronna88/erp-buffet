@@ -39,6 +39,7 @@ Os três já estão pareados (não passam pela tela de instalação). O aplicati
 | 2222 | Carlos (Caixa) | Caixa |
 | 3333 | Gabriela (Gerente) | Tudo, menos terminais e hardware (autoriza cancelamentos, descontos, sangrias e o fechamento de caixa que não bateu) |
 | 4444 | Sérgio (Suporte, o técnico) | Relatórios, operadores, terminais e hardware |
+| 5555 | Cida (Cozinha) | Produção do dia e sobras (a partir da etapa 5.3) |
 
 ## 5. Roteiro de teste: o fluxo central
 
@@ -70,6 +71,7 @@ Os três já estão pareados (não passam pela tela de instalação). O aplicati
 - "Operadores e papéis": cadastrar operadores (nome, PIN, papéis) e montar papéis. Ninguém concede o que não tem: o gerente não atribui o papel Suporte, não cria papel com permissão do técnico e não altera o técnico (tente: o servidor recusa).
 - "Relatórios" (PIN 3333 ou 4444): vendas do período (comandas, total, ticket médio, peso, descontos e cancelamentos), por forma de pagamento, por operador e por hora, e as exceções (itens e comandas cancelados, descontos) com quem autorizou. "Exportar CSV…" gera uma planilha que abre direto no Excel. "Imprimir (A4)" manda para a A4 do terminal: no terminal 3 o PDF simulado cai em `~/.erp-buffet/impressoes/A4 Escritório/`.
 - "Aprovações de caixa" (PIN 3333): fechamentos de caixa que não bateram (ver abaixo).
+- "Estoque" (PIN 3333): insumos com saldo, estoque mínimo e custo médio. "Entrada…" registra a compra (quantidade e valor pago) e recalcula o custo médio ponderado; "Inventário…" informa a contagem física e o sistema lança o ajuste; "Extrato…" mostra cada movimento com saldo e custo depois dele. Insumo abaixo do mínimo aparece em vermelho.
 
 **Parear um terminal novo (tarefa do técnico)**
 

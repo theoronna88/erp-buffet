@@ -54,6 +54,9 @@ import com.suxberger.erp.terminal.telas.caixa.ServicoDeCaixaHttp;
 import com.suxberger.erp.terminal.telas.caixa.TelaCaixa;
 import com.suxberger.erp.terminal.telas.comum.Dialogos;
 import com.suxberger.erp.terminal.telas.comum.TelaReconexao;
+import com.suxberger.erp.terminal.telas.estoque.EstoqueViewModel;
+import com.suxberger.erp.terminal.telas.estoque.ServicoDeEstoqueHttp;
+import com.suxberger.erp.terminal.telas.estoque.TelaEstoque;
 import com.suxberger.erp.terminal.telas.operadores.OperadoresViewModel;
 import com.suxberger.erp.terminal.telas.operadores.ServicoDeOperadoresHttp;
 import com.suxberger.erp.terminal.telas.operadores.TelaOperadores;
@@ -298,6 +301,9 @@ class Composicao {
                 yield tela;
             }
             case APROVACOES -> telaDeAprovacoes();
+            case ESTOQUE ->
+                new TelaEstoque(new EstoqueViewModel(
+                        new ServicoDeEstoqueHttp(api), tarefas, repetidor, navegador.erros(), UUID::randomUUID));
             case RELATORIOS ->
                 new TelaRelatorios(new RelatoriosViewModel(
                         new ServicoDeRelatoriosHttp(api),

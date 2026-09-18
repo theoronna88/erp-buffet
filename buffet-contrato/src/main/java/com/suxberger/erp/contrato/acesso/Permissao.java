@@ -21,5 +21,9 @@ public enum Permissao {
     CONFIGURAR_TERMINAIS,
     TESTAR_HARDWARE,
     /** Aprovar (ou corrigir) o fechamento de um caixa que não bateu. */
-    APROVAR_FECHAMENTO_CAIXA
+    APROVAR_FECHAMENTO_CAIXA,
+    /** Insumos, entradas, inventário e fichas técnicas. */
+    GERENCIAR_ESTOQUE,
+    /** Lançar a produção do dia e as sobras por cuba. */
+    REGISTRAR_PRODUCAO
 }

@@ -48,6 +48,29 @@ public final class Formatos {
         return String.format(BRASIL, "%.3f kg", gramas / 1000.0);
     }
 
+    /** Quantidade de estoque com 3 casas: {@code 1.5, "kg"} → {@code "1,500 kg"}. */
+    public static String quantidade(BigDecimal valor, String unidade) {
+        return String.format(BRASIL, "%,.3f %s", valor, unidade);
+    }
+
+    /** Quantidade digitada ({@code "1,5"}, {@code "1.5"}), com 3 casas. */
+    public static BigDecimal lerQuantidade(String texto) {
+        String limpo = texto == null ? "" : texto.replace(" ", "").strip();
+        if (limpo.contains(",")) {
+            limpo = limpo.replace(".", "").replace(',', '.');
+        }
+        try {
+            return new BigDecimal(limpo).setScale(3, java.math.RoundingMode.HALF_UP);
+        } catch (NumberFormatException e) {
+            throw new IllegalArgumentException("Quantidade inválida: \"" + texto + "\".");
+        }
+    }
+
+    /** Custo unitário com 4 casas: {@code 6.1234} → {@code "R$ 6,1234"}. */
+    public static String custo(BigDecimal valor) {
+        return "R$ " + String.format(BRASIL, "%,.4f", valor);
+    }
+
     public static String hora(Instant instante) {
         return HORA.format(instante);
     }
