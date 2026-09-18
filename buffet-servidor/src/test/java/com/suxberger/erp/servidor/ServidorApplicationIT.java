@@ -6,10 +6,8 @@ import org.springframework.context.annotation.Import;
 
 @Import(TestcontainersConfiguration.class)
 @SpringBootTest
-class ServidorApplicationTests {
+class ServidorApplicationIT {
 
     @Test
-    void contextLoads() {
-    }
-
+    void contextLoads() {}
 }
