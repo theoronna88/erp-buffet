@@ -2,9 +2,13 @@ package com.suxberger.erp.terminal;
 
 import com.suxberger.erp.contrato.acesso.ConfiguracaoDoTerminal;
 import com.suxberger.erp.contrato.api.Cabecalhos;
+import com.suxberger.erp.contrato.hardware.HardwareDetectado;
 import com.suxberger.erp.contrato.ws.MensagemWs;
 import com.suxberger.erp.contrato.ws.SessaoEncerrada;
 import com.suxberger.erp.contrato.ws.TipoMensagem;
+import com.suxberger.erp.hardware.descoberta.DescobertaHardware;
+import com.suxberger.erp.hardware.descoberta.DescobertaHardwareSimulada;
+import com.suxberger.erp.hardware.descoberta.HardwareEncontrado;
 import com.suxberger.erp.terminal.api.ClienteApi;
 import com.suxberger.erp.terminal.api.ClienteWs;
 import com.suxberger.erp.terminal.conexao.ConectorServidor;
@@ -12,6 +16,8 @@ import com.suxberger.erp.terminal.conexao.EstadoConexao;
 import com.suxberger.erp.terminal.conexao.MonitorConexao;
 import com.suxberger.erp.terminal.config.ArquivoDeConfiguracao;
 import com.suxberger.erp.terminal.config.ConfiguracaoTerminal;
+import com.suxberger.erp.terminal.hardware.FabricaPadrao;
+import com.suxberger.erp.terminal.hardware.GerenciadorHardware;
 import com.suxberger.erp.terminal.navegacao.JanelaPrincipal;
 import com.suxberger.erp.terminal.navegacao.Modulo;
 import com.suxberger.erp.terminal.navegacao.Navegador;
@@ -59,6 +65,9 @@ class Composicao {
     });
     private final SessaoOperador sessao = new SessaoOperador();
     private final VigiaDeInatividade vigia = new VigiaDeInatividade(sessao, Clock.systemUTC());
+    private final GerenciadorHardware hardware = new GerenciadorHardware(
+            new FabricaPadrao(ArquivoDeConfiguracao.pastaDeDados().resolve("impressoes")));
+    private final DescobertaHardware descoberta = new DescobertaHardwareSimulada();
 
     private ClienteWs ws;
 
@@ -69,6 +78,10 @@ class Composicao {
 
     VigiaDeInatividade vigia() {
         return vigia;
+    }
+
+    GerenciadorHardware hardware() {
+        return hardware;
     }
 
     void iniciar() {
@@ -88,6 +101,7 @@ class Composicao {
     }
 
     void encerrar() {
+        hardware.close();
         agendador.shutdownNow();
         if (ws != null) {
             ws.desconectar();
@@ -141,8 +155,12 @@ class Composicao {
                 tarefas,
                 this::criarTela,
                 () -> voltarAoPareamento(configuracao));
-        monitor.definirConector(
-                new ConectorServidor(api, ws, recebida -> Platform.runLater(() -> aplicar(recebida, navegador))));
+        // Roda na thread de reconexão: aplica o hardware (pode abrir portas) e informa o que foi detectado.
+        monitor.definirConector(new ConectorServidor(api, ws, recebida -> {
+            hardware.aplicar(recebida);
+            informarHardwareDetectado(api);
+            Platform.runLater(() -> aplicar(recebida, navegador));
+        }));
 
         TelaReconexao reconexao = new TelaReconexao(monitor);
         monitor.estadoProperty().addListener((obs, antes, agora) -> {
@@ -166,7 +184,12 @@ class Composicao {
         notificacoes.assinar(
                 TipoMensagem.CONFIG_TERMINAL_ALTERADA,
                 mensagem -> tarefas.executar(
-                        () -> api.get("/api/v1/terminais/eu", ConfiguracaoDoTerminal.class),
+                        () -> {
+                            ConfiguracaoDoTerminal recebida =
+                                    api.get("/api/v1/terminais/eu", ConfiguracaoDoTerminal.class);
+                            hardware.aplicar(recebida);
+                            return recebida;
+                        },
                         recebida -> aplicar(recebida, navegador),
                         erro -> navegador.erros().tratar(erro)));
 
@@ -182,6 +205,18 @@ class Composicao {
         navegador.definirTelaInicial(configuracao.telaInicial());
         vigia.definirLimite(
                 Duration.ofSeconds(configuracao.configuracao().tela().bloqueioInatividadeSegundos()));
+    }
+
+    private void informarHardwareDetectado(ClienteApi api) {
+        try {
+            HardwareEncontrado encontrado = descoberta.descobrir();
+            api.put(
+                    "/api/v1/terminais/eu/hardware-detectado",
+                    new HardwareDetectado(encontrado.portasSeriais(), encontrado.impressorasDoSistema()),
+                    Void.class);
+        } catch (RuntimeException e) {
+            log.warn("Não foi possível informar o hardware detectado: {}", e.getMessage());
+        }
     }
 
     private Tela criarTela(Modulo modulo) {
