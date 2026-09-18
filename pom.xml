@@ -31,6 +31,8 @@
         <spring-modulith.version>2.1.1</spring-modulith.version>
         <spotless.version>3.10.2</spotless.version>
         <palantir-java-format.version>2.98.0</palantir-java-format.version>
+        <!-- Só o buffet-servidor tem aplicação Spring Boot para rodar com spring-boot:run -->
+        <spring-boot.run.skip>true</spring-boot.run.skip>
     </properties>
 
     <dependencyManagement>

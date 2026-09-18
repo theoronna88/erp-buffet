@@ -10,6 +10,9 @@
     <artifactId>buffet-servidor</artifactId>
     <name>buffet-servidor</name>
     <description>Servidor Spring Boot: monólito modular com as regras de negócio</description>
+    <properties>
+        <spring-boot.run.skip>false</spring-boot.run.skip>
+    </properties>
     <dependencies>
         <dependency>
             <groupId>com.suxberger</groupId>

@@ -24,8 +24,20 @@ Os dois estão no `.gitignore` e não devem ser commitados nem movidos para `doc
 ./mvnw verify                 # build completo: formatação, testes de unidade e de integração (precisa de Docker)
 ./mvnw verify -DskipITs       # sem testes de integração
 ./mvnw spotless:apply         # formata o código (o build falha se não estiver formatado)
-./mvnw -pl buffet-servidor spring-boot:test-run   # sobe o servidor com PostgreSQL via Testcontainers
+
+# Servidor em desenvolvimento (PostgreSQL na porta 5442; mude com BUFFET_DB_PORTA)
+docker compose -f infra/docker-compose.dev.yml up -d --wait
+./mvnw -pl buffet-servidor -am spring-boot:run -Dspring-boot.run.profiles=dev
+curl localhost:8080/actuator/health
 ```
+
+## Banco
+
+- Migrações Flyway em `buffet-servidor/src/main/resources/db/migration/<modulo>/`.
+- Nome do arquivo: `V<AAAAMMDDHHMM>__<modulo>_<descricao>.sql` (carimbo de data e hora evita colisão de versão entre módulos).
+- Tabelas prefixadas pelo módulo (`vendas_comanda`). Exceção: `event_publication*`, do Spring Modulith.
+- `ddl-auto=validate`: toda entidade precisa de migração.
+- Produção lê o banco de `BUFFET_DB_URL`, `BUFFET_DB_USUARIO` e `BUFFET_DB_SENHA`.
 
 ## Convenções
 

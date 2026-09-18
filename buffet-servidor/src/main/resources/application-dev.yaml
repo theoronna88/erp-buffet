@@ -1,0 +1,11 @@
+# Perfil de desenvolvimento: PostgreSQL do infra/docker-compose.dev.yml.
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:${BUFFET_DB_PORTA:5442}/buffet
+    username: buffet
+    password: buffet
+
+management:
+  endpoint:
+    health:
+      show-details: always

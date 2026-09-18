@@ -1,0 +1,26 @@
+# Desenvolvimento: só o PostgreSQL. O servidor roda pela IDE ou pelo Maven com o perfil dev.
+#   docker compose -f infra/docker-compose.dev.yml up -d
+# Porta no host: 5442 (mude com BUFFET_DB_PORTA se estiver ocupada).
+name: erp-buffet-dev
+
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: buffet
+      POSTGRES_USER: buffet
+      POSTGRES_PASSWORD: buffet
+      TZ: UTC
+    ports:
+      - "${BUFFET_DB_PORTA:-5442}:5432"
+    volumes:
+      - dados-postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U buffet -d buffet"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+volumes:
+  dados-postgres:

@@ -1,0 +1,33 @@
+# Configuração base (produção). Nada aqui depende do sistema operacional:
+# banco, caminhos e credenciais vêm de variáveis de ambiente.
+spring:
+  application:
+    name: buffet-servidor
+  autoconfigure:
+    # Sem usuário/senha gerados: a autenticação é por terminal e PIN (etapas 1.4 e 1.5).
+    exclude: org.springframework.boot.security.autoconfigure.UserDetailsServiceAutoConfiguration
+  threads:
+    virtual:
+      enabled: true
+  datasource:
+    url: ${BUFFET_DB_URL}
+    username: ${BUFFET_DB_USUARIO}
+    password: ${BUFFET_DB_SENHA}
+  jpa:
+    open-in-view: false
+    hibernate:
+      # O esquema é só do Flyway; o Hibernate apenas confere.
+      ddl-auto: validate
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+  flyway:
+    # Uma subpasta por módulo (db/migration/<modulo>); o Flyway varre as subpastas.
+    locations: classpath:db/migration
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
