@@ -3,7 +3,6 @@ package com.suxberger.erp.terminal.telas.terminais;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.suxberger.erp.contrato.acesso.AlterarTerminal;
-import com.suxberger.erp.contrato.acesso.CodigoPareamento;
 import com.suxberger.erp.contrato.acesso.Terminal;
 import com.suxberger.erp.contrato.hardware.ConfiguracaoHardware;
 import com.suxberger.erp.contrato.hardware.Impressora;
@@ -11,7 +10,6 @@ import com.suxberger.erp.contrato.hardware.SalvarImpressora;
 import com.suxberger.erp.terminal.Fixtures;
 import com.suxberger.erp.terminal.ui.Tarefas;
 import com.suxberger.erp.terminal.ui.TratamentoDeErros;
-import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -29,12 +27,6 @@ class TerminaisViewModelTest {
         public List<Terminal> terminais() {
             chamadas.add("terminais");
             return List.of(caixa);
-        }
-
-        @Override
-        public CodigoPareamento gerarCodigo(String nome, Optional<UUID> substituir) {
-            chamadas.add("codigo " + nome + " " + substituir.isPresent());
-            return new CodigoPareamento("ABCD2345", Instant.now());
         }
 
         @Override
@@ -77,16 +69,6 @@ class TerminaisViewModelTest {
 
         assertThat(modelo.terminais()).containsExactly(caixa);
         assertThat(modelo.impressoras()).containsExactly(FormulariosTest.TERMICA);
-    }
-
-    @Test
-    void substituirMaquinaPedeCodigoParaOTerminalExistente() {
-        List<CodigoPareamento> codigos = new ArrayList<>();
-
-        modelo.gerarCodigo("Caixa 1", Optional.of(caixa.id()), codigos::add);
-
-        assertThat(chamadas).containsExactly("codigo Caixa 1 true");
-        assertThat(codigos).extracting(CodigoPareamento::codigo).containsExactly("ABCD2345");
     }
 
     @Test

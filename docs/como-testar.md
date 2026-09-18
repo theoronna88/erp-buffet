@@ -29,7 +29,7 @@ Cada terminal é uma janela JavaFX. Abra cada um num shell separado, a partir da
 ./mvnw -pl buffet-terminal exec:java -Dexec.args="--config=terminal-dev-3.properties"   # Gerência
 ```
 
-Os três já estão pareados (não pedem código). O aplicativo é o mesmo nos três; o que muda é o hardware configurado para cada um e o que cada operador pode ver.
+Os três já estão pareados (não passam pela tela de instalação). O aplicativo é o mesmo nos três; o que muda é o hardware configurado para cada um e o que cada operador pode ver.
 
 ## 4. Operadores (PIN)
 
@@ -37,8 +37,8 @@ Os três já estão pareados (não pedem código). O aplicativo é o mesmo nos t
 |-----|----------|----|
 | 1111 | Bruna (Balança) | Pesagem |
 | 2222 | Carlos (Caixa) | Caixa |
-| 3333 | Gabriela (Gerente) | Tudo (também autoriza cancelamentos, descontos e sangrias) |
-| 4444 | Sérgio (Suporte) | Relatórios, operadores, terminais e hardware |
+| 3333 | Gabriela (Gerente) | Tudo, menos terminais e hardware (autoriza cancelamentos, descontos, sangrias e o fechamento de caixa que não bateu) |
+| 4444 | Sérgio (Suporte, o técnico) | Relatórios, operadores, terminais e hardware |
 
 ## 5. Roteiro de teste: o fluxo central
 
@@ -63,8 +63,19 @@ Os três já estão pareados (não pedem código). O aplicativo é o mesmo nos t
 
 **Terminal 3 (Gerência), PIN 3333 ou 4444** — menu com os módulos liberados.
 
-- "Terminais e hardware": lista os terminais, gera código de pareamento, revoga, e muda balança/impressoras de qualquer terminal; a mudança vale na hora, sem reiniciar o terminal afetado.
+- "Terminais e hardware" (só o técnico, PIN 4444): lista os terminais, revoga, e muda balança/impressoras de qualquer terminal; a mudança vale na hora, sem reiniciar o terminal afetado.
 - "Cadastros", "Relatórios" e "Operadores e papéis" aparecem no menu, mas as telas são da Fase 4 (por enquanto, "em construção").
+
+**Parear um terminal novo (tarefa do técnico)**
+
+1. Abra um terminal apontando para um arquivo que ainda não existe:
+   `./mvnw -pl buffet-terminal exec:java -Dexec.args="--config=/tmp/terminal-novo.properties"`
+2. Na tela "Instalação do terminal": endereço `http://localhost:8080`, senha de instalação `instalar` (só no perfil `dev`; em produção é definida na instalação do servidor) e o nome do terminal.
+3. Para substituir um PC, marque "Esta máquina substitui um terminal existente", clique em "Buscar terminais" e escolha o terminal: o PC novo herda nome e configuração.
+
+**Fechamento de caixa que não bate**
+
+Em "Fechar caixa", informe uma contagem errada numa forma (por exemplo, tudo em dinheiro). Aparece "O caixa não bateu" com o quadro por forma; escreva o que aconteceu e envie para o gerente. O caixa fica aguardando a aprovação: com o PIN 3333, aprove (com justificativa) ou corrija a contagem (com parecer).
 
 **Outros testes úteis**
 

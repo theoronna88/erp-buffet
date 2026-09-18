@@ -1,10 +1,9 @@
 package com.suxberger.erp.servidor.suporte;
 
 import com.suxberger.erp.contrato.acesso.CredenciaisTerminal;
-import com.suxberger.erp.contrato.acesso.GerarCodigoPareamento;
 import com.suxberger.erp.contrato.acesso.Operador;
+import com.suxberger.erp.contrato.acesso.ParearTerminal;
 import com.suxberger.erp.contrato.acesso.SalvarOperador;
-import com.suxberger.erp.contrato.acesso.UsoDePareamento;
 import com.suxberger.erp.servidor.acesso.operador.OperadorService;
 import com.suxberger.erp.servidor.acesso.sessao.SessaoService;
 import com.suxberger.erp.servidor.acesso.terminal.PareamentoService;
@@ -34,10 +33,10 @@ public class AcessosDeTeste {
     }
 
     public TerminalDeTeste novoTerminal() {
-        String codigo = pareamento
-                .gerar(new GerarCodigoPareamento(DadosDeTeste.nomeUnico("Terminal"), null), Optional.empty())
-                .codigo();
-        CredenciaisTerminal credenciais = pareamento.usar(codigo, new UsoDePareamento("teste"));
+        CredenciaisTerminal credenciais = pareamento.parear(
+                new ParearTerminal(
+                        TesteDeIntegracao.SENHA_INSTALACAO, DadosDeTeste.nomeUnico("Terminal"), null, "teste"),
+                "testes");
         return new TerminalDeTeste(credenciais.terminalId(), credenciais.chave(), Optional.empty());
     }
 

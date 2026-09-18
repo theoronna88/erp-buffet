@@ -1,6 +1,5 @@
 package com.suxberger.erp.terminal.telas.terminais;
 
-import com.suxberger.erp.contrato.acesso.CodigoPareamento;
 import com.suxberger.erp.contrato.acesso.TelaInicial;
 import com.suxberger.erp.contrato.acesso.Terminal;
 import com.suxberger.erp.contrato.hardware.Impressora;
@@ -31,7 +30,6 @@ import javafx.scene.control.TabPane;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
 import javafx.scene.control.TextField;
-import javafx.scene.control.TextInputDialog;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
@@ -86,26 +84,21 @@ public class TelaTerminais implements Tela {
                         coluna("Balança", t -> t.configuracao().balanca().tipo().name())));
         tabelaTerminais.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
 
-        Button novo = new Button("Gerar código de pareamento");
-        novo.setOnAction(
-                e -> pedirNome().ifPresent(nome -> modelo.gerarCodigo(nome, Optional.empty(), this::mostrarCodigo)));
-        Button substituir = new Button("Substituir máquina");
-        substituir.setOnAction(e ->
-                selecionado().ifPresent(t -> modelo.gerarCodigo(t.nome(), Optional.of(t.id()), this::mostrarCodigo)));
         Button configurar = new Button("Configurar");
         configurar.getStyleClass().add("accent");
         configurar.setOnAction(e -> selecionado().ifPresent(this::editarTerminal));
         Button revogar = new Button("Revogar");
         revogar.getStyleClass().add("danger");
         revogar.setOnAction(e -> selecionado().ifPresent(t -> {
-            if (confirmar("Revogar o terminal \"" + t.nome() + "\"? Ele precisará ser pareado de novo.")) {
+            if (confirmar("Revogar o terminal \"" + t.nome() + "\"? Ele precisará ser pareado de novo pelo técnico.")) {
                 modelo.revogar(t);
             }
         }));
         Button atualizar = new Button("Atualizar");
         atualizar.setOnAction(e -> modelo.carregar());
 
-        HBox acoes = new HBox(8, novo, substituir, configurar, revogar, atualizar);
+        // Terminais novos são pareados no próprio terminal, pelo técnico, com a senha de instalação.
+        HBox acoes = new HBox(8, configurar, revogar, atualizar);
         VBox conteudo = new VBox(8, acoes, tabelaTerminais);
         conteudo.setPadding(new Insets(12));
         return conteudo;
@@ -232,27 +225,6 @@ public class TelaTerminais implements Tela {
         if (dialogo.showAndWait().filter(ButtonType.OK::equals).isPresent()) {
             modelo.salvarImpressora(formulario, () -> {});
         }
-    }
-
-    private void mostrarCodigo(CodigoPareamento codigo) {
-        Label rotulo = new Label(codigo.codigo());
-        rotulo.getStyleClass().add("codigo-pareamento");
-        VBox conteudo = new VBox(
-                12,
-                new Label("Digite este código na tela de pareamento do terminal:"),
-                rotulo,
-                new Label("Válido até " + DATA_HORA.format(codigo.expiraEm()) + ", uma única vez."));
-        Alert alerta = new Alert(Alert.AlertType.INFORMATION);
-        alerta.setHeaderText("Código de pareamento");
-        alerta.getDialogPane().setContent(conteudo);
-        alerta.showAndWait();
-        modelo.carregar();
-    }
-
-    private Optional<String> pedirNome() {
-        TextInputDialog dialogo = new TextInputDialog();
-        dialogo.setHeaderText("Nome do novo terminal (ex.: Caixa 2)");
-        return dialogo.showAndWait().map(String::strip).filter(n -> !n.isEmpty());
     }
 
     private Optional<Terminal> selecionado() {

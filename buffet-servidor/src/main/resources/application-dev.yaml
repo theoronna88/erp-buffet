@@ -9,3 +9,8 @@ management:
   endpoint:
     health:
       show-details: always
+
+buffet:
+  instalacao:
+    # Só no desenvolvimento: senha de instalação conhecida para testar o pareamento.
+    senha: instalar

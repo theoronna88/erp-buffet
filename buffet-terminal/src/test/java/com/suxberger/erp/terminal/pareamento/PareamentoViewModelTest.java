@@ -3,6 +3,8 @@ package com.suxberger.erp.terminal.pareamento;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.suxberger.erp.contrato.acesso.CredenciaisTerminal;
+import com.suxberger.erp.contrato.acesso.ParearTerminal;
+import com.suxberger.erp.contrato.acesso.TerminalCadastrado;
 import com.suxberger.erp.terminal.Fixtures;
 import com.suxberger.erp.terminal.api.ServidorIndisponivelException;
 import com.suxberger.erp.terminal.config.ArquivoDeConfiguracao;
@@ -23,17 +25,31 @@ class PareamentoViewModelTest {
     Path pasta;
 
     private final UUID terminalId = UUID.randomUUID();
+    private final TerminalCadastrado caixaAntigo = new TerminalCadastrado(UUID.randomUUID(), "Caixa 1", true, null);
     private final List<ConfiguracaoTerminal> pareados = new ArrayList<>();
+    private final List<ParearTerminal> pedidos = new ArrayList<>();
     private RuntimeException falha;
     private URI servidorUsado;
 
     private PareamentoViewModel modelo() {
-        ServicoDePareamento servico = (servidor, codigo, versao) -> {
-            servidorUsado = servidor;
-            if (falha != null) {
-                throw falha;
+        ServicoDePareamento servico = new ServicoDePareamento() {
+            @Override
+            public List<TerminalCadastrado> terminais(URI servidor, String senha) {
+                if (falha != null) {
+                    throw falha;
+                }
+                return List.of(caixaAntigo);
             }
-            return new CredenciaisTerminal(terminalId, "chave-" + codigo, "Caixa 1");
+
+            @Override
+            public CredenciaisTerminal parear(URI servidor, ParearTerminal pedido) {
+                servidorUsado = servidor;
+                pedidos.add(pedido);
+                if (falha != null) {
+                    throw falha;
+                }
+                return new CredenciaisTerminal(terminalId, "chave-nova", "Caixa 1");
+            }
         };
         return new PareamentoViewModel(
                 servico,
@@ -45,55 +61,93 @@ class PareamentoViewModelTest {
     }
 
     @Test
-    void pareamentoGravaAsCredenciaisEContinua() throws Exception {
-        PareamentoViewModel modelo = modelo();
-        modelo.servidorProperty().set("http://192.168.0.10:8080/");
-        modelo.codigoProperty().set("ABCD2345");
+    void tecnicoPareiaComASenhaEONomeEAsCredenciaisSaoGravadas() throws Exception {
+        PareamentoViewModel modelo = preenchido();
 
         modelo.parear();
 
         assertThat(servidorUsado).isEqualTo(URI.create("http://192.168.0.10:8080"));
+        assertThat(pedidos).singleElement().satisfies(p -> {
+            assertThat(p.senhaInstalacao()).isEqualTo("segredo");
+            assertThat(p.nomeTerminal()).isEqualTo("Caixa 1");
+            assertThat(p.substituirTerminalId()).isNull();
+        });
         assertThat(pareados).hasSize(1);
-        ConfiguracaoTerminal gravada =
-                ArquivoDeConfiguracao.ler(pasta.resolve("terminal.properties")).orElseThrow();
-        assertThat(gravada.identidade()).contains(new ConfiguracaoTerminal.Identidade(terminalId, "chave-ABCD2345"));
+        assertThat(ArquivoDeConfiguracao.ler(pasta.resolve("terminal.properties"))
+                        .orElseThrow()
+                        .identidade())
+                .contains(new ConfiguracaoTerminal.Identidade(terminalId, "chave-nova"));
+        assertThat(modelo.senhaProperty().get()).as("a senha não fica na tela").isEmpty();
     }
 
     @Test
-    void enderecoInvalidoNaoTentaParear() {
-        PareamentoViewModel modelo = modelo();
-        modelo.servidorProperty().set("192.168.0.10");
-        modelo.codigoProperty().set("ABCD2345");
+    void substituirMaquinaEnviaOTerminalEscolhido() {
+        PareamentoViewModel modelo = preenchido();
+        modelo.substituirProperty().set(true);
+        modelo.buscarTerminais();
+        assertThat(modelo.terminais()).containsExactly(caixaAntigo);
 
+        modelo.terminalSubstituidoProperty().set(caixaAntigo);
         modelo.parear();
 
-        assertThat(servidorUsado).isNull();
-        assertThat(modelo.mensagemProperty().get()).contains("endereço do servidor");
+        assertThat(pedidos).singleElement().satisfies(p -> {
+            assertThat(p.substituirTerminalId()).isEqualTo(caixaAntigo.id());
+            assertThat(p.nomeTerminal()).isNull();
+        });
     }
 
     @Test
-    void codigoRecusadoMostraAMensagemDoServidor() {
-        falha = Fixtures.erro("CODIGO_PAREAMENTO_INVALIDO", 422);
-        PareamentoViewModel modelo = modelo();
-        modelo.servidorProperty().set("http://servidor:8080");
-        modelo.codigoProperty().set("XXXX");
+    void senhaENomeSaoObrigatorios() {
+        PareamentoViewModel modelo = preenchido();
+        modelo.senhaProperty().set("");
+        modelo.parear();
+        assertThat(modelo.mensagemProperty().get()).contains("senha de instalação");
+
+        modelo.senhaProperty().set("segredo");
+        modelo.nomeProperty().set(" ");
+        modelo.parear();
+        assertThat(modelo.mensagemProperty().get()).contains("nome do terminal");
+        assertThat(pedidos).isEmpty();
+    }
+
+    @Test
+    void senhaErradaMostraAMensagemDoServidor() {
+        falha = Fixtures.erro("SENHA_INSTALACAO_INVALIDA", 401);
+        PareamentoViewModel modelo = preenchido();
 
         modelo.parear();
 
         assertThat(pareados).isEmpty();
-        assertThat(modelo.mensagemProperty().get()).isEqualTo("detalhe CODIGO_PAREAMENTO_INVALIDO");
+        assertThat(modelo.mensagemProperty().get()).isEqualTo("detalhe SENHA_INSTALACAO_INVALIDA");
         assertThat(modelo.ocupadoProperty().get()).isFalse();
     }
 
     @Test
     void servidorForaDoArExplicaOProblema() {
         falha = new ServidorIndisponivelException("x", null);
-        PareamentoViewModel modelo = modelo();
-        modelo.servidorProperty().set("http://servidor:8080");
-        modelo.codigoProperty().set("ABCD2345");
+        PareamentoViewModel modelo = preenchido();
 
         modelo.parear();
 
         assertThat(modelo.mensagemProperty().get()).contains("Servidor não encontrado");
+    }
+
+    @Test
+    void enderecoInvalidoNaoTentaParear() {
+        PareamentoViewModel modelo = preenchido();
+        modelo.servidorProperty().set("192.168.0.10");
+
+        modelo.parear();
+
+        assertThat(pedidos).isEmpty();
+        assertThat(modelo.mensagemProperty().get()).contains("endereço do servidor");
+    }
+
+    private PareamentoViewModel preenchido() {
+        PareamentoViewModel modelo = modelo();
+        modelo.servidorProperty().set("http://192.168.0.10:8080/");
+        modelo.senhaProperty().set("segredo");
+        modelo.nomeProperty().set("Caixa 1");
+        return modelo;
     }
 }

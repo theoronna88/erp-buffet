@@ -1,7 +1,6 @@
 package com.suxberger.erp.terminal.telas.terminais;
 
 import com.suxberger.erp.contrato.acesso.AlterarTerminal;
-import com.suxberger.erp.contrato.acesso.CodigoPareamento;
 import com.suxberger.erp.contrato.acesso.Terminal;
 import com.suxberger.erp.contrato.hardware.Impressora;
 import com.suxberger.erp.contrato.hardware.SalvarImpressora;
@@ -9,7 +8,6 @@ import com.suxberger.erp.terminal.ui.Tarefas;
 import com.suxberger.erp.terminal.ui.TratamentoDeErros;
 import java.util.List;
 import java.util.Optional;
-import java.util.UUID;
 import java.util.function.Consumer;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.beans.property.StringProperty;
@@ -17,8 +15,9 @@ import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
 
 /**
- * Tela "Terminais e hardware" (seção 11.4 do plano): de qualquer máquina, lista os terminais, gera códigos de
- * pareamento, revoga, edita a configuração de hardware e cadastra impressoras.
+ * Tela "Terminais e hardware" (seção 11.4 do plano), do técnico: de qualquer máquina, lista os terminais, revoga,
+ * edita a configuração de hardware e cadastra impressoras. O pareamento é feito no próprio terminal, com a senha de
+ * instalação.
  */
 public class TerminaisViewModel {
 
@@ -56,10 +55,6 @@ public class TerminaisViewModel {
                     impressoras.setAll(listas.impressoras());
                 },
                 this::falhou);
-    }
-
-    public void gerarCodigo(String nomeTerminal, Optional<UUID> substituir, Consumer<CodigoPareamento> aoGerar) {
-        tarefas.executar(() -> servico.gerarCodigo(nomeTerminal, substituir), aoGerar, this::falhou);
     }
 
     public void revogar(Terminal terminal) {

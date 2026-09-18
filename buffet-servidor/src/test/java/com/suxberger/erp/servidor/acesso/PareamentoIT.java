@@ -1,21 +1,23 @@
 package com.suxberger.erp.servidor.acesso;
 
 import static com.suxberger.erp.servidor.acesso.PapeisEOperadoresIT.codigo;
+import static com.suxberger.erp.servidor.suporte.TesteDeIntegracao.SENHA_INSTALACAO;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import com.suxberger.erp.contrato.acesso.CodigoPareamento;
 import com.suxberger.erp.contrato.acesso.CredenciaisTerminal;
-import com.suxberger.erp.contrato.acesso.GerarCodigoPareamento;
-import com.suxberger.erp.contrato.acesso.UsoDePareamento;
+import com.suxberger.erp.contrato.acesso.ParearTerminal;
+import com.suxberger.erp.contrato.acesso.TerminalCadastrado;
 import com.suxberger.erp.contrato.erro.CodigoErro;
 import com.suxberger.erp.servidor.acesso.terminal.PareamentoService;
+import com.suxberger.erp.servidor.acesso.terminal.TerminalRepository;
 import com.suxberger.erp.servidor.acesso.terminal.TerminalService;
+import com.suxberger.erp.servidor.suporte.DadosDeTeste;
 import com.suxberger.erp.servidor.suporte.TesteDeIntegracao;
-import java.util.Optional;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.test.util.ReflectionTestUtils;
 
 @TesteDeIntegracao
 class PareamentoIT {
@@ -27,13 +29,11 @@ class PareamentoIT {
     private TerminalService terminais;
 
     @Autowired
-    private JdbcClient jdbc;
+    private TerminalRepository repositorio;
 
     @Test
-    void codigoRegistraUmTerminalNovoComChaveQueAutentica() {
-        CodigoPareamento codigo = gerar("Caixa 1");
-
-        CredenciaisTerminal credenciais = pareamento.usar(codigo.codigo(), new UsoDePareamento("1.0.0"));
+    void tecnicoPareiaComASenhaDeInstalacaoEAChaveAutentica() {
+        CredenciaisTerminal credenciais = parear(SENHA_INSTALACAO, "Caixa 1", null, origem());
 
         assertThat(credenciais.nome()).isEqualTo("Caixa 1");
         assertThat(terminais.autenticar(credenciais.terminalId(), credenciais.chave()))
@@ -46,52 +46,50 @@ class PareamentoIT {
     }
 
     @Test
-    void codigoDigitadoComEspacosHifensEMinusculasFunciona() {
-        String codigo = gerar("Balança").codigo();
-        String digitado = codigo.substring(0, 4).toLowerCase() + " - " + codigo.substring(4);
+    void senhaErradaEhRecusadaENaoCriaTerminal() {
+        long antes = repositorio.count();
 
-        assertThat(pareamento.usar(digitado, new UsoDePareamento("1.0.0")).nome())
-                .isEqualTo("Balança");
+        assertThatThrownBy(() -> parear("chute", "Caixa", null, origem()))
+                .satisfies(codigo(CodigoErro.SENHA_INSTALACAO_INVALIDA));
+        assertThat(repositorio.count()).isEqualTo(antes);
     }
 
     @Test
-    void codigoJaUsadoEhRecusado() {
-        String codigo = gerar("Caixa 2").codigo();
-        pareamento.usar(codigo, new UsoDePareamento("1.0.0"));
+    void cincoSenhasErradasBloqueiamAOrigemMesmoComASenhaCerta() {
+        String origem = origem();
+        for (int i = 0; i < 5; i++) {
+            assertThatThrownBy(() -> parear("chute", "Caixa", null, origem)).isNotNull();
+        }
 
-        assertThatThrownBy(() -> pareamento.usar(codigo, new UsoDePareamento("1.0.0")))
-                .satisfies(codigo(CodigoErro.CODIGO_PAREAMENTO_INVALIDO));
+        assertThatThrownBy(() -> parear(SENHA_INSTALACAO, "Caixa", null, origem))
+                .satisfies(codigo(CodigoErro.INSTALACAO_BLOQUEADA));
+        assertThat(parear(SENHA_INSTALACAO, "Caixa", null, origem()).nome())
+                .as("outra máquina não é afetada")
+                .isEqualTo("Caixa");
     }
 
     @Test
-    void codigoExpiradoEhRecusado() {
-        String codigo = gerar("Caixa 3").codigo();
-        jdbc.sql("UPDATE acesso_codigo_pareamento SET expira_em = now() - interval '1 minute' WHERE codigo = :c")
-                .param("c", codigo)
-                .update();
-
-        assertThatThrownBy(() -> pareamento.usar(codigo, new UsoDePareamento("1.0.0")))
-                .satisfies(codigo(CodigoErro.CODIGO_PAREAMENTO_INVALIDO));
+    void terminalNovoExigeNome() {
+        assertThatThrownBy(() -> parear(SENHA_INSTALACAO, " ", null, origem()))
+                .satisfies(codigo(CodigoErro.REQUISICAO_INVALIDA));
     }
 
     @Test
-    void terminalRevogadoNaoAutentica() {
-        CredenciaisTerminal credenciais = pareamento.usar(gerar("Caixa 4").codigo(), new UsoDePareamento("1.0.0"));
+    void listaDeTerminaisParaSubstituirExigeASenha() {
+        CredenciaisTerminal caixa = parear(SENHA_INSTALACAO, DadosDeTeste.nomeUnico("Caixa"), null, origem());
 
-        terminais.revogar(credenciais.terminalId());
-
-        assertThat(terminais.autenticar(credenciais.terminalId(), credenciais.chave()))
-                .isEmpty();
+        assertThat(pareamento.terminais(SENHA_INSTALACAO, origem()))
+                .extracting(TerminalCadastrado::id)
+                .contains(caixa.terminalId());
+        assertThatThrownBy(() -> pareamento.terminais("chute", origem()))
+                .satisfies(codigo(CodigoErro.SENHA_INSTALACAO_INVALIDA));
     }
 
     @Test
     void substituirMaquinaMantemOTerminalETrocaSoAChave() {
-        CredenciaisTerminal antigo = pareamento.usar(gerar("Caixa 5").codigo(), new UsoDePareamento("1.0.0"));
-        terminais.revogar(antigo.terminalId());
+        CredenciaisTerminal antigo = parear(SENHA_INSTALACAO, "Caixa 5", null, origem());
 
-        CodigoPareamento codigo =
-                pareamento.gerar(new GerarCodigoPareamento(null, antigo.terminalId()), Optional.empty());
-        CredenciaisTerminal novo = pareamento.usar(codigo.codigo(), new UsoDePareamento("1.1.0"));
+        CredenciaisTerminal novo = parear(SENHA_INSTALACAO, null, antigo.terminalId(), origem());
 
         assertThat(novo.terminalId()).isEqualTo(antigo.terminalId());
         assertThat(novo.nome()).isEqualTo("Caixa 5");
@@ -99,7 +97,39 @@ class PareamentoIT {
         assertThat(terminais.autenticar(antigo.terminalId(), antigo.chave())).isEmpty();
     }
 
-    private CodigoPareamento gerar(String nome) {
-        return pareamento.gerar(new GerarCodigoPareamento(nome, null), Optional.empty());
+    @Test
+    void licencaLimitaOsTerminaisNovosMasNaoASubstituicao() {
+        CredenciaisTerminal existente = parear(SENHA_INSTALACAO, "Balança", null, origem());
+        int limite = (int) repositorio.countByAtivoTrue();
+        ReflectionTestUtils.setField(pareamento, "maximoTerminais", limite);
+        try {
+            assertThatThrownBy(() -> parear(SENHA_INSTALACAO, "Caixa extra", null, origem()))
+                    .satisfies(codigo(CodigoErro.LIMITE_DE_TERMINAIS));
+            assertThat(parear(SENHA_INSTALACAO, null, existente.terminalId(), origem())
+                            .terminalId())
+                    .isEqualTo(existente.terminalId());
+        } finally {
+            ReflectionTestUtils.setField(pareamento, "maximoTerminais", 0);
+        }
+    }
+
+    @Test
+    void servidorInstaladoSemSenhaNaoPareia() {
+        ReflectionTestUtils.setField(pareamento, "senhaInstalacao", "");
+        try {
+            assertThatThrownBy(() -> parear("", "Caixa", null, origem()))
+                    .satisfies(codigo(CodigoErro.PAREAMENTO_DESATIVADO));
+        } finally {
+            ReflectionTestUtils.setField(pareamento, "senhaInstalacao", SENHA_INSTALACAO);
+        }
+    }
+
+    private CredenciaisTerminal parear(String senha, String nome, UUID substituir, String origem) {
+        return pareamento.parear(new ParearTerminal(senha, nome, substituir, "1.0.0"), origem);
+    }
+
+    /** Cada teste simula uma máquina diferente, para o bloqueio de um não afetar os outros. */
+    private static String origem() {
+        return "10.0.0." + UUID.randomUUID();
     }
 }

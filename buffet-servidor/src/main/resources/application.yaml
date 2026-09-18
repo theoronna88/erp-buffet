@@ -38,6 +38,12 @@ management:
         include: health
 
 buffet:
+  instalacao:
+    # Definida pelo técnico ao instalar o servidor; exigida para parear terminais. Vazia: pareamento desativado.
+    senha: ${BUFFET_SENHA_INSTALACAO:}
+  licenca:
+    # Terminais ativos permitidos pela licença (0 = sem limite).
+    maximo-terminais: ${BUFFET_LICENCA_TERMINAIS:0}
   acesso:
     # PIN do Administrador criado na primeira subida, se não houver operadores.
     pin-inicial: ${BUFFET_PIN_INICIAL:}

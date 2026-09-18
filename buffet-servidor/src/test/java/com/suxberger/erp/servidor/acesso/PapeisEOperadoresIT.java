@@ -25,6 +25,7 @@ class PapeisEOperadoresIT {
 
     static final UUID BALANCA = UUID.fromString("01920000-0000-7000-8000-000000000001");
     static final UUID GERENTE = UUID.fromString("01920000-0000-7000-8000-000000000003");
+    static final UUID SUPORTE = UUID.fromString("01920000-0000-7000-8000-000000000004");
 
     @Autowired
     private PapelService papeis;
@@ -33,9 +34,14 @@ class PapeisEOperadoresIT {
     private OperadorService operadores;
 
     @Test
-    void papeisPadraoExistemEGerenteTemTodasAsPermissoes() {
+    void papeisPadraoExistemETerminaisEHardwareSaoSoDoTecnico() {
         assertThat(papeis.listar()).extracting(Papel::nome).contains("Balança", "Caixa", "Gerente", "Suporte");
-        assertThat(papeis.permissoesDe(Set.of(GERENTE))).containsExactlyInAnyOrder(Permissao.values());
+        Set<Permissao> doTecnico = Set.of(Permissao.CONFIGURAR_TERMINAIS, Permissao.TESTAR_HARDWARE);
+        assertThat(papeis.permissoesDe(Set.of(GERENTE)))
+                .containsExactlyInAnyOrderElementsOf(java.util.Arrays.stream(Permissao.values())
+                        .filter(p -> !doTecnico.contains(p))
+                        .toList());
+        assertThat(papeis.permissoesDe(Set.of(SUPORTE))).containsAll(doTecnico);
         assertThat(papeis.permissoesDe(Set.of(BALANCA)))
                 .containsExactlyInAnyOrder(Permissao.OPERAR_BALANCA, Permissao.LANCAR_ITEM);
     }

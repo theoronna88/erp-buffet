@@ -1,8 +1,6 @@
 package com.suxberger.erp.terminal.telas.terminais;
 
 import com.suxberger.erp.contrato.acesso.AlterarTerminal;
-import com.suxberger.erp.contrato.acesso.CodigoPareamento;
-import com.suxberger.erp.contrato.acesso.GerarCodigoPareamento;
 import com.suxberger.erp.contrato.acesso.Terminal;
 import com.suxberger.erp.contrato.hardware.Impressora;
 import com.suxberger.erp.contrato.hardware.SalvarImpressora;
@@ -23,14 +21,6 @@ public class ServicoDeTerminaisHttp implements ServicoDeTerminais {
     @Override
     public List<Terminal> terminais() {
         return api.get("/api/v1/terminais", new TypeReference<List<Terminal>>() {});
-    }
-
-    @Override
-    public CodigoPareamento gerarCodigo(String nomeTerminal, Optional<UUID> substituir) {
-        return api.post(
-                "/api/v1/pareamentos",
-                new GerarCodigoPareamento(nomeTerminal, substituir.orElse(null)),
-                CodigoPareamento.class);
     }
 
     @Override

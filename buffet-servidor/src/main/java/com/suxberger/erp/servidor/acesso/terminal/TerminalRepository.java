@@ -13,6 +13,8 @@ public interface TerminalRepository extends JpaRepository<Terminal, UUID> {
 
     boolean existsByAtivoTrue();
 
+    long countByAtivoTrue();
+
     /**
      * Registra o contato sem passar pela versão da entidade: requisições simultâneas do mesmo terminal não podem
      * disputar o bloqueio otimista só por isso. Só grava se o último registro for anterior a {@code limite}.

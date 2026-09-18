@@ -12,7 +12,7 @@ import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.AnonymousAuthenticationFilter;
 
 /**
- * Segurança HTTP (seção 9.5 do plano). Público: o health do Actuator e o uso do código de pareamento. Todo o resto,
+ * Segurança HTTP (seção 9.5 do plano). Público: o health do Actuator e o pareamento pelo técnico (protegido pela senha de instalação). Todo o resto,
  * inclusive o WebSocket, exige o terminal autenticado; operador e permissões são conferidos por endpoint.
  */
 @Configuration(proxyBeanMethods = false)
@@ -33,7 +33,7 @@ class SegurancaConfig {
                 .authorizeHttpRequests(requisicoes -> requisicoes
                         .requestMatchers("/actuator/health", "/actuator/health/**")
                         .permitAll()
-                        .requestMatchers(HttpMethod.POST, "/api/v1/pareamentos/*/uso")
+                        .requestMatchers(HttpMethod.POST, "/api/v1/instalacao/**")
                         .permitAll()
                         .anyRequest()
                         .authenticated())

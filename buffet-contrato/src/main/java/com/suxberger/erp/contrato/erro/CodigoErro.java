@@ -27,7 +27,12 @@ public enum CodigoErro {
     PIN_INVALIDO(401),
     LOGIN_BLOQUEADO(429),
     AUTORIZACAO_NEGADA(403),
-    CODIGO_PAREAMENTO_INVALIDO(422),
+    SENHA_INSTALACAO_INVALIDA(401),
+    INSTALACAO_BLOQUEADA(429),
+    /** O servidor foi instalado sem senha de instalação: nenhum terminal pode ser pareado. */
+    PAREAMENTO_DESATIVADO(422),
+    /** A licença não permite mais terminais ativos. */
+    LIMITE_DE_TERMINAIS(422),
     PIN_EM_USO(409),
     NOME_EM_USO(409),
     PAPEL_DE_SISTEMA(422),

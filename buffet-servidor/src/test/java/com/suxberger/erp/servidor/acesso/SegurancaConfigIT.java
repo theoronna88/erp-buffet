@@ -98,12 +98,12 @@ class SegurancaConfigIT {
     }
 
     @Test
-    void usoDoCodigoDePareamentoEhPublico() {
-        HttpResponse<String> resposta =
-                cliente.post("/api/v1/pareamentos/NAOEXISTE/uso", "{\"versaoApp\":\"1.0\"}", Map.of());
+    void pareamentoPeloTecnicoEhPublicoMasExigeASenhaDeInstalacao() {
+        HttpResponse<String> resposta = cliente.post(
+                "/api/v1/instalacao/pareamento", "{\"senhaInstalacao\":\"errada\",\"nomeTerminal\":\"X\"}", Map.of());
 
-        assertThat(resposta.statusCode()).isEqualTo(422);
-        assertThat(problema(resposta).codigo()).isEqualTo("CODIGO_PAREAMENTO_INVALIDO");
+        assertThat(resposta.statusCode()).isEqualTo(401);
+        assertThat(problema(resposta).codigo()).isEqualTo("SENHA_INSTALACAO_INVALIDA");
     }
 
     private ProblemaApi problema(HttpResponse<String> resposta) {
