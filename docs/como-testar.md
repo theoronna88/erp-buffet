@@ -1,0 +1,103 @@
+# Como subir e testar o ERP Buffet (desenvolvimento)
+
+Tudo roda na sua máquina: um PostgreSQL no Docker, o servidor e quantos terminais você quiser. Não precisa de balança nem de impressora: a balança é simulada e as impressões viram arquivos.
+
+## 1. Pré-requisitos
+
+- Java 25 (`java -version`)
+- Docker em execução (para o PostgreSQL)
+
+## 2. Subir o banco e o servidor
+
+Na raiz do repositório:
+
+```bash
+docker compose -f infra/docker-compose.dev.yml up -d --wait
+./mvnw -q install -DskipTests
+./mvnw -pl buffet-servidor spring-boot:run -Dspring-boot.run.profiles=dev
+```
+
+O perfil `dev` cria os dados de exemplo na primeira subida. Deixe esse terminal aberto; o servidor fica em `http://localhost:8080` (confira em `http://localhost:8080/actuator/health`).
+
+## 3. Abrir os terminais
+
+Cada terminal é uma janela JavaFX. Abra cada um num shell separado, a partir da raiz do repositório:
+
+```bash
+./mvnw -pl buffet-terminal exec:java -Dexec.args="--config=terminal-dev-1.properties"   # Balança
+./mvnw -pl buffet-terminal exec:java -Dexec.args="--config=terminal-dev-2.properties"   # Caixa
+./mvnw -pl buffet-terminal exec:java -Dexec.args="--config=terminal-dev-3.properties"   # Gerência
+```
+
+Os três já estão pareados (não pedem código). O aplicativo é o mesmo nos três; o que muda é o hardware configurado para cada um e o que cada operador pode ver.
+
+## 4. Operadores (PIN)
+
+| PIN | Operador | Vê |
+|-----|----------|----|
+| 1111 | Bruna (Balança) | Pesagem |
+| 2222 | Carlos (Caixa) | Caixa |
+| 3333 | Gabriela (Gerente) | Tudo (também autoriza cancelamentos, descontos e sangrias) |
+| 4444 | Sérgio (Suporte) | Relatórios, operadores, terminais e hardware |
+
+## 5. Roteiro de teste: o fluxo central
+
+**Terminal 1 (Balança), PIN 1111** — abre direto na Pesagem.
+
+1. A balança simulada coloca e retira pratos sozinha, com pesos sorteados (180 g a 1,05 kg). O peso aparece ao vivo.
+2. Digite um número de comanda (ex.: `42`) e Enter: é como passar o cartão no leitor.
+3. Quando o prato estabilizar, a pesagem é lançada sozinha: mensagem verde com peso e valor, e o ticket vai para a impressora da balança (ver seção 7). A comanda é limpa: o próximo prato exige ler a comanda de novo.
+4. O mesmo prato parado não é lançado duas vezes; só depois de a balança voltar a zero.
+5. Se o prato estabilizar antes de você digitar a comanda, a pesagem fica esperando e é lançada quando você digitar.
+6. Os botões à direita lançam bebidas e sobremesas na comanda informada.
+
+**Terminal 2 (Caixa), PIN 2222** — abre direto no Caixa.
+
+1. Abra o caixa com o fundo de troco (se já estiver aberto de testes anteriores, siga em frente).
+2. A comanda pesada no terminal 1 aparece na lista "Comandas abertas" em até 1 segundo. Clique nela ou digite o número.
+3. Pague com uma ou mais formas: digite o valor e use **F1** Dinheiro, **F2** Crédito, **F3** Débito, **F4** Pix, **F5** Voucher. Em dinheiro, digite o valor recebido; o troco é calculado.
+4. Opcional: CPF/CNPJ na nota e "Nota grande" (só ficam gravados; a parte fiscal vem depois).
+5. **F12** fecha: o comprovante é "impresso" e, se houve dinheiro, a gaveta "abre". O número da comanda volta a ficar livre.
+6. Teste as ações restritas com o operador Caixa: "Cancelar item selecionado", "Desconto…", "Cancelar comanda…" e "Sangria" pedem o PIN de um gerente (3333).
+7. "Fechar caixa" pede a contagem por forma de pagamento e imprime o relatório esperado × contado.
+
+**Terminal 3 (Gerência), PIN 3333 ou 4444** — menu com os módulos liberados.
+
+- "Terminais e hardware": lista os terminais, gera código de pareamento, revoga, e muda balança/impressoras de qualquer terminal; a mudança vale na hora, sem reiniciar o terminal afetado.
+- "Cadastros", "Relatórios" e "Operadores e papéis" aparecem no menu, mas as telas são da Fase 4 (por enquanto, "em construção").
+
+**Outros testes úteis**
+
+- **Troca de operador**: botão "Trocar operador" na barra de cima; o login aparece por cima da tela atual.
+- **Bloqueio por inatividade**: 5 minutos sem mexer (configurável por terminal em "Terminais e hardware").
+- **Queda do servidor**: pare o servidor (Ctrl+C); os terminais mostram "Servidor indisponível — reconectando…" e voltam sozinhos quando ele subir de novo.
+- **PIN errado 5 vezes** bloqueia o login daquele terminal por 60 segundos.
+
+## 6. Onde ficam as coisas
+
+- Impressões simuladas: `~/.erp-buffet/impressoes/<nome-da-impressora>/` (no Windows, `%PROGRAMDATA%\ErpBuffet\impressoes`). A "Térmica Caixa" é compartilhada pelos terminais 2 e 3; a gaveta fica registrada em `gaveta.log` na pasta da impressora.
+- Logs dos terminais: `~/.erp-buffet/logs/terminal-dev-N.log`.
+
+## 7. Impressoras de exemplo
+
+| Impressora | Tipo | Usada por |
+|------------|------|-----------|
+| Térmica Caixa | Térmica de rede (127.0.0.1:9100), com gaveta | Terminais 2 e 3: comprovante, ticket e gaveta |
+| Térmica Balança (USB) | Térmica USB-serial (COM4 do terminal 1) | Terminal 1: ticket e comprovante |
+| A4 Escritório | A4 | Terminais 2 e 3: documento A4 |
+
+## 8. Recomeçar do zero
+
+```bash
+docker compose -f infra/docker-compose.dev.yml down -v   # apaga o banco
+docker compose -f infra/docker-compose.dev.yml up -d --wait
+```
+
+Na próxima subida do servidor com o perfil `dev`, os dados de exemplo são recriados.
+
+## 9. Limitações desta versão
+
+- Hardware real (Toledo Prix 3, térmicas ESC/POS, A4) ainda não integrado: tudo é simulado.
+- Emissão fiscal desativada: cada comanda fechada gera um registro `NAO_EMITIDO`.
+- Telas de cadastro, relatórios e operadores são da Fase 4. Até lá, produtos e operadores podem ser mantidos pela API (`/api/v1/produtos`, `/api/v1/operadores`).
+- Reabertura de comanda fechada é da Fase 4.

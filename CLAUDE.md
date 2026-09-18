@@ -18,12 +18,16 @@ Os dois estão no `.gitignore` e não devem ser commitados nem movidos para `doc
 | `buffet-servidor` | Spring Boot 4.1.1, monólito modular (Spring Modulith), PostgreSQL |
 | `buffet-terminal` | Aplicativo JavaFX, cliente puro do servidor |
 
+Para subir o sistema e testar à mão: `docs/como-testar.md`.
+
 ## Comandos
 
 ```bash
 ./mvnw verify                 # build completo: formatação, testes de unidade e de integração (precisa de Docker)
 ./mvnw verify -DskipITs       # sem testes de integração
 ./mvnw spotless:apply         # formata o código (o build falha se não estiver formatado)
+./mvnw clean verify           # antes de commitar mudanças no buffet-contrato (evita classes de teste antigas)
+infra/aceite/matar-no-fechamento.sh 0.02   # aceite: servidor morto no meio do fechamento não duplica
 
 # Servidor em desenvolvimento (PostgreSQL na porta 5442; mude com BUFFET_DB_PORTA)
 docker compose -f infra/docker-compose.dev.yml up -d --wait

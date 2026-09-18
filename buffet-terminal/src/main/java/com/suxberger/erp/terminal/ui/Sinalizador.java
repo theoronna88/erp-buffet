@@ -15,8 +15,14 @@ public interface Sinalizador {
 
     void erro();
 
-    /** Bipe do sistema operacional: um no sucesso, dois no erro. */
+    /**
+     * Bipe do sistema operacional: um no sucesso, dois no erro. Só no Windows (os terminais de produção): em outros
+     * sistemas, iniciar o AWT junto com o JavaFX pode travar a interface, e fica só o retorno visual.
+     */
     static Sinalizador doSistema() {
+        if (!System.getProperty("os.name", "").startsWith("Windows")) {
+            return SILENCIOSO;
+        }
         return new Sinalizador() {
             @Override
             public void sucesso() {
