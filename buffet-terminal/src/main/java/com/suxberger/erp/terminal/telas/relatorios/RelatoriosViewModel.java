@@ -1,5 +1,6 @@
 package com.suxberger.erp.terminal.telas.relatorios;
 
+import com.suxberger.erp.contrato.relatorios.RelatorioDeProducao;
 import com.suxberger.erp.contrato.relatorios.RelatorioDeVendas;
 import com.suxberger.erp.terminal.impressao.PdfSimples;
 import com.suxberger.erp.terminal.ui.Tarefas;
@@ -36,6 +37,7 @@ public class RelatoriosViewModel {
     private final ObjectProperty<LocalDate> de = new SimpleObjectProperty<>();
     private final ObjectProperty<LocalDate> ate = new SimpleObjectProperty<>();
     private final ObjectProperty<RelatorioDeVendas> relatorio = new SimpleObjectProperty<>();
+    private final ObjectProperty<RelatorioDeProducao> producao = new SimpleObjectProperty<>();
     private final StringProperty mensagem = new SimpleStringProperty("");
 
     public RelatoriosViewModel(
@@ -76,10 +78,11 @@ public class RelatoriosViewModel {
         }
         mensagem.set("Gerando…");
         tarefas.executar(
-                () -> servico.vendas(inicio, fim),
+                () -> new Gerado(servico.vendas(inicio, fim), servico.producao(inicio, fim)),
                 gerado -> {
-                    relatorio.set(gerado);
-                    mensagem.set(gerado.resumo().comandas() == 0 ? "Nenhuma venda no período." : "");
+                    producao.set(gerado.producao());
+                    relatorio.set(gerado.vendas());
+                    mensagem.set(gerado.vendas().resumo().comandas() == 0 ? "Nenhuma venda no período." : "");
                 },
                 this::falhou);
     }
@@ -103,7 +106,8 @@ public class RelatoriosViewModel {
         tarefas.executar(
                 () -> {
                     try {
-                        Files.writeString(arquivo, ExportacaoDeRelatorio.csv(atual), StandardCharsets.UTF_8);
+                        Files.writeString(
+                                arquivo, ExportacaoDeRelatorio.csv(atual, producao.get()), StandardCharsets.UTF_8);
                         return arquivo;
                     } catch (IOException e) {
                         throw new UncheckedIOException(e);
@@ -123,8 +127,8 @@ public class RelatoriosViewModel {
                 () -> {
                     a4.imprimir(
                             "Relatório de vendas",
-                            PdfSimples.documento(
-                                    ExportacaoDeRelatorio.linhasA4(atual, nomeDoTerminal.get(), relogio.instant())));
+                            PdfSimples.documento(ExportacaoDeRelatorio.linhasA4(
+                                    atual, producao.get(), nomeDoTerminal.get(), relogio.instant())));
                     return atual;
                 },
                 impresso -> mensagem.set("Relatório enviado para a impressora A4."),
@@ -147,7 +151,13 @@ public class RelatoriosViewModel {
         return relatorio;
     }
 
+    public ObjectProperty<RelatorioDeProducao> producaoProperty() {
+        return producao;
+    }
+
     public StringProperty mensagemProperty() {
         return mensagem;
     }
+
+    private record Gerado(RelatorioDeVendas vendas, RelatorioDeProducao producao) {}
 }

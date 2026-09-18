@@ -1,5 +1,6 @@
 package com.suxberger.erp.terminal.telas.relatorios;
 
+import com.suxberger.erp.contrato.relatorios.RelatorioDeProducao;
 import com.suxberger.erp.contrato.relatorios.RelatorioDeVendas;
 import java.time.LocalDate;
 
@@ -7,4 +8,6 @@ import java.time.LocalDate;
 public interface ServicoDeRelatorios {
 
     RelatorioDeVendas vendas(LocalDate de, LocalDate ate);
+
+    RelatorioDeProducao producao(LocalDate de, LocalDate ate);
 }

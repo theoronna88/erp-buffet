@@ -2,6 +2,7 @@ package com.suxberger.erp.terminal.telas.relatorios;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.suxberger.erp.contrato.relatorios.RelatorioDeProducao;
 import com.suxberger.erp.contrato.relatorios.RelatorioDeVendas;
 import com.suxberger.erp.contrato.vendas.FormaPagamento;
 import com.suxberger.erp.terminal.impressao.PdfSimples;
@@ -32,9 +33,17 @@ class RelatoriosViewModelTest {
     private RuntimeException falhaDaA4;
 
     private final RelatoriosViewModel modelo = new RelatoriosViewModel(
-            (de, ate) -> {
-                consultas.add(de + " " + ate);
-                return relatorio(de, ate);
+            new ServicoDeRelatorios() {
+                @Override
+                public RelatorioDeVendas vendas(LocalDate de, LocalDate ate) {
+                    consultas.add(de + " " + ate);
+                    return relatorio(de, ate);
+                }
+
+                @Override
+                public RelatorioDeProducao producao(LocalDate de, LocalDate ate) {
+                    return producaoDoDia(de, ate);
+                }
             },
             Tarefas.sincronas(),
             TratamentoDeErros.soMensagens(),
@@ -85,6 +94,8 @@ class RelatoriosViewModelTest {
         assertThat(csv).contains("Peso vendido (kg);0,820\r\n");
         assertThat(csv).contains("Pix;1;40,00\r\n");
         assertThat(csv).as("campo com ponto e vírgula vai entre aspas").contains("\"Troca; cliente pediu\"");
+        assertThat(csv).contains("Custo do dia;17,77\r\n").contains("CMV (%);29,1\r\n");
+        assertThat(csv).contains("Arroz branco;7,500;19,32;2,5760;0,900;2,32;0,600;1,55;6,000;12,0\r\n");
         assertThat(modelo.mensagemProperty().get()).startsWith("Exportado para");
     }
 
@@ -97,7 +108,8 @@ class RelatoriosViewModelTest {
         modelo.imprimirA4();
         assertThat(new String(impressos.getFirst(), StandardCharsets.ISO_8859_1))
                 .startsWith("%PDF-1.4")
-                .contains("RELATÓRIO DE VENDAS");
+                .contains("RELATÓRIO DE VENDAS")
+                .contains("PRODUÇÃO E CMV");
 
         falhaDaA4 = new IllegalStateException("nenhuma impressora A4 configurada neste terminal");
         modelo.imprimirA4();
@@ -112,6 +124,36 @@ class RelatoriosViewModelTest {
         String pdf = new String(PdfSimples.documento(linhas), StandardCharsets.ISO_8859_1);
 
         assertThat(pdf).contains("/Count 3");
+    }
+
+    private static RelatorioDeProducao producaoDoDia(LocalDate de, LocalDate ate) {
+        return new RelatorioDeProducao(
+                de,
+                ate,
+                new RelatorioDeProducao.Resumo(
+                        new BigDecimal("7.500"),
+                        new BigDecimal("19.32"),
+                        new BigDecimal("0.600"),
+                        new BigDecimal("1.55"),
+                        new BigDecimal("17.77"),
+                        new BigDecimal("0.900"),
+                        new BigDecimal("2.32"),
+                        new BigDecimal("12.0"),
+                        new BigDecimal("6.000"),
+                        new BigDecimal("0.820"),
+                        new BigDecimal("60.97"),
+                        new BigDecimal("29.1")),
+                List.of(new RelatorioDeProducao.PorPreparacao(
+                        "Arroz branco",
+                        new BigDecimal("7.500"),
+                        new BigDecimal("19.32"),
+                        new BigDecimal("2.5760"),
+                        new BigDecimal("0.900"),
+                        new BigDecimal("2.32"),
+                        new BigDecimal("0.600"),
+                        new BigDecimal("1.55"),
+                        new BigDecimal("6.000"),
+                        new BigDecimal("12.0"))));
     }
 
     private static RelatorioDeVendas relatorio(LocalDate de, LocalDate ate) {

@@ -2,6 +2,7 @@ package com.suxberger.erp.terminal.telas.relatorios;
 
 import static com.suxberger.erp.terminal.telas.comum.Componentes.coluna;
 
+import com.suxberger.erp.contrato.relatorios.RelatorioDeProducao;
 import com.suxberger.erp.contrato.relatorios.RelatorioDeVendas;
 import com.suxberger.erp.terminal.impressao.Layouts;
 import com.suxberger.erp.terminal.navegacao.Tela;
@@ -68,6 +69,18 @@ public class TelaRelatorios implements Tela {
             coluna("Operador", RelatorioDeVendas.Desconto::operador),
             coluna("Autorizado por", RelatorioDeVendas.Desconto::autorizador)));
 
+    private final FlowPane resumoDeProducao = new FlowPane(24, 8);
+    private final TableView<RelatorioDeProducao.PorPreparacao> porPreparacao = tabela(List.of(
+            coluna("Preparação", RelatorioDeProducao.PorPreparacao::preparacao),
+            coluna("Produzido", x -> Formatos.quantidade(x.produzidoKg(), "kg")),
+            coluna("Custo", x -> Formatos.dinheiro(x.custoProduzido())),
+            coluna("Custo/kg", x -> Formatos.custo(x.custoPorKg())),
+            coluna("Descartado", x -> Formatos.quantidade(x.descartadoKg(), "kg")),
+            coluna("Valor descartado", x -> Formatos.dinheiro(x.valorDescartado())),
+            coluna("Reaproveitado", x -> Formatos.quantidade(x.reaproveitadoKg(), "kg")),
+            coluna("Servido", x -> Formatos.quantidade(x.servidoKg(), "kg")),
+            coluna("Desperdício", x -> x.desperdicioPercentual().toPlainString().replace('.', ',') + "%")));
+
     public TelaRelatorios(RelatoriosViewModel modelo) {
         this.modelo = modelo;
         DatePicker de = new DatePicker();
@@ -94,7 +107,8 @@ public class TelaRelatorios implements Tela {
                 new Tab("Por hora", porHora),
                 new Tab("Itens cancelados", itensCancelados),
                 new Tab("Comandas canceladas", comandasCanceladas),
-                new Tab("Descontos", descontos));
+                new Tab("Descontos", descontos),
+                new Tab("Produção e CMV", abaProducao()));
         detalhes.setTabClosingPolicy(TabPane.TabClosingPolicy.UNAVAILABLE);
 
         Label mensagem = new Label();
@@ -109,6 +123,7 @@ public class TelaRelatorios implements Tela {
         BorderPane.setMargin(mensagem, new Insets(8));
 
         modelo.relatorioProperty().addListener((obs, antes, agora) -> mostrar(agora));
+        modelo.producaoProperty().addListener((obs, antes, agora) -> mostrarProducao(agora));
         modelo.gerar();
     }
 
@@ -145,6 +160,44 @@ public class TelaRelatorios implements Tela {
         itensCancelados.setItems(FXCollections.observableArrayList(r.itensCancelados()));
         comandasCanceladas.setItems(FXCollections.observableArrayList(r.comandasCanceladas()));
         descontos.setItems(FXCollections.observableArrayList(r.descontos()));
+    }
+
+    private Node abaProducao() {
+        Label explicacao =
+                new Label("Custo do dia = produzido − reaproveitado (fica para amanhã). Desperdício = descarte,"
+                        + " valorado ao custo por kg da preparação no dia. CMV = custo do dia ÷ faturamento.");
+        explicacao.setWrapText(true);
+        VBox conteudo = new VBox(10, explicacao, resumoDeProducao, porPreparacao);
+        VBox.setVgrow(porPreparacao, javafx.scene.layout.Priority.ALWAYS);
+        conteudo.setPadding(new Insets(12, 0, 0, 0));
+        return conteudo;
+    }
+
+    private void mostrarProducao(RelatorioDeProducao p) {
+        if (p == null) {
+            return;
+        }
+        RelatorioDeProducao.Resumo q = p.resumo();
+        resumoDeProducao
+                .getChildren()
+                .setAll(
+                        indicador("Custo do dia", Formatos.dinheiro(q.custoDoDia())),
+                        indicador(
+                                "CMV",
+                                q.cmvPercentual() == null
+                                        ? "—"
+                                        : q.cmvPercentual().toPlainString().replace('.', ',') + "%"),
+                        indicador(
+                                "Desperdício",
+                                Formatos.quantidade(q.descartadoKg(), "kg") + " · "
+                                        + Formatos.dinheiro(q.valorDescartado()) + " · "
+                                        + q.desperdicioPercentual()
+                                                .toPlainString()
+                                                .replace('.', ',') + "%"),
+                        indicador("Produzido", Formatos.quantidade(q.produzidoKg(), "kg")),
+                        indicador("Servido", Formatos.quantidade(q.servidoKg(), "kg")),
+                        indicador("Vendido na balança", Formatos.quantidade(q.pesoVendidoKg(), "kg")));
+        porPreparacao.setItems(FXCollections.observableArrayList(p.porPreparacao()));
     }
 
     private void exportar() {
