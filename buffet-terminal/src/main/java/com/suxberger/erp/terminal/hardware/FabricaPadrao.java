@@ -6,7 +6,7 @@ import com.suxberger.erp.contrato.hardware.ModoImpressao;
 import com.suxberger.erp.hardware.ErroDeHardware;
 import com.suxberger.erp.hardware.balanca.Balanca;
 import com.suxberger.erp.hardware.balanca.BalancaSimulada;
-import com.suxberger.erp.hardware.balanca.LeituraPeso;
+import com.suxberger.erp.hardware.balanca.CicloDePesagemSimulado;
 import com.suxberger.erp.hardware.impressao.ImpressoraA4;
 import com.suxberger.erp.hardware.impressao.ImpressoraA4Arquivo;
 import com.suxberger.erp.hardware.impressao.ImpressoraArquivo;
@@ -30,7 +30,12 @@ public class FabricaPadrao implements FabricaDeDispositivos {
         return switch (configuracao.tipo()) {
             case SIMULADA ->
                 new BalancaSimulada(
-                        () -> new LeituraPeso.Estavel(0), Duration.ofMillis(configuracao.intervaloLeituraMs()));
+                        new CicloDePesagemSimulado(
+                                configuracao.pesosSimuladosGramas(),
+                                configuracao.semente(),
+                                configuracao.chanceErro(),
+                                CicloDePesagemSimulado.Duracoes.PADRAO),
+                        Duration.ofMillis(configuracao.intervaloLeituraMs()));
             case TOLEDO_PRT1 -> throw new ErroDeHardware("Balança Toledo Prt1 ainda não integrada nesta versão.");
             case NENHUMA -> throw new IllegalArgumentException("Sem balança configurada");
         };
