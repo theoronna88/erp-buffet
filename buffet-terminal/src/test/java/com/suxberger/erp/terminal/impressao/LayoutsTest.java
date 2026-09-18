@@ -24,4 +24,62 @@ class LayoutsTest {
                 .contains("R$ 36,35")
                 .contains("Balança");
     }
+
+    @Test
+    void comprovanteDeFechamentoTemItensPagamentosTrocoEOperador() {
+        var pagamentos = java.util.List.of(
+                new com.suxberger.erp.contrato.vendas.Pagamento(
+                        java.util.UUID.randomUUID(),
+                        com.suxberger.erp.contrato.vendas.FormaPagamento.PIX,
+                        new java.math.BigDecimal("20.00"),
+                        null,
+                        java.math.BigDecimal.ZERO,
+                        java.time.Instant.now()),
+                new com.suxberger.erp.contrato.vendas.Pagamento(
+                        java.util.UUID.randomUUID(),
+                        com.suxberger.erp.contrato.vendas.FormaPagamento.DINHEIRO,
+                        new java.math.BigDecimal("24.85"),
+                        new java.math.BigDecimal("50.00"),
+                        new java.math.BigDecimal("25.15"),
+                        java.time.Instant.now()));
+        var comanda = com.suxberger.erp.terminal.telas.caixa.CaixaViewModelTestDados.comanda(pagamentos);
+
+        String texto = RenderizadorTexto.renderizar(Layouts.comprovanteDeFechamento(comanda, "Carla", "Caixa"), 48);
+
+        assertThat(texto)
+                .contains("NÃO É DOCUMENTO FISCAL")
+                .contains("COMANDA 42")
+                .contains("Buffet")
+                .contains("0,520 kg")
+                .contains("Pix")
+                .contains("R$ 50,00")
+                .contains("Troco")
+                .contains("R$ 25,15")
+                .contains("Operador: Carla");
+    }
+
+    @Test
+    void relatorioDeCaixaMostraEsperadoContadoEDiferenca() {
+        var conferencia = new com.suxberger.erp.contrato.financeiro.ConferenciaCaixa(
+                java.util.UUID.randomUUID(),
+                java.time.Instant.now(),
+                java.time.Instant.now(),
+                new java.math.BigDecimal("100.00"),
+                3,
+                java.util.List.of(new com.suxberger.erp.contrato.financeiro.ConferenciaCaixa.Linha(
+                        com.suxberger.erp.contrato.vendas.FormaPagamento.DINHEIRO,
+                        new java.math.BigDecimal("144.85"),
+                        new java.math.BigDecimal("140.00"),
+                        new java.math.BigDecimal("-4.85"))),
+                new java.math.BigDecimal("-4.85"));
+
+        String texto = RenderizadorTexto.renderizar(Layouts.relatorioDeCaixa(conferencia, "Carla", "Caixa"), 48);
+
+        assertThat(texto)
+                .contains("FECHAMENTO DE CAIXA")
+                .contains("Dinheiro")
+                .contains("R$ 144,85")
+                .contains("R$ 140,00")
+                .contains("DIFERENÇA TOTAL");
+    }
 }

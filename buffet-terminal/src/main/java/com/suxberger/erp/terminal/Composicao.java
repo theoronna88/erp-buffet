@@ -2,7 +2,9 @@ package com.suxberger.erp.terminal;
 
 import com.suxberger.erp.contrato.acesso.ConfiguracaoDoTerminal;
 import com.suxberger.erp.contrato.api.Cabecalhos;
+import com.suxberger.erp.contrato.financeiro.ConferenciaCaixa;
 import com.suxberger.erp.contrato.hardware.HardwareDetectado;
+import com.suxberger.erp.contrato.vendas.Comanda;
 import com.suxberger.erp.contrato.ws.ComandaAlterada;
 import com.suxberger.erp.contrato.ws.MensagemWs;
 import com.suxberger.erp.contrato.ws.SessaoEncerrada;
@@ -10,6 +12,7 @@ import com.suxberger.erp.contrato.ws.TipoMensagem;
 import com.suxberger.erp.hardware.descoberta.DescobertaHardware;
 import com.suxberger.erp.hardware.descoberta.DescobertaHardwareSimulada;
 import com.suxberger.erp.hardware.descoberta.HardwareEncontrado;
+import com.suxberger.erp.hardware.impressao.DocumentoImpressao;
 import com.suxberger.erp.terminal.api.ClienteApi;
 import com.suxberger.erp.terminal.api.ClienteWs;
 import com.suxberger.erp.terminal.conexao.ConectorServidor;
@@ -35,6 +38,11 @@ import com.suxberger.erp.terminal.sessao.VigiaDeInatividade;
 import com.suxberger.erp.terminal.telas.balanca.BalancaViewModel;
 import com.suxberger.erp.terminal.telas.balanca.ServicoDeComandasHttp;
 import com.suxberger.erp.terminal.telas.balanca.TelaBalanca;
+import com.suxberger.erp.terminal.telas.caixa.CaixaViewModel;
+import com.suxberger.erp.terminal.telas.caixa.SaidaDoCaixa;
+import com.suxberger.erp.terminal.telas.caixa.ServicoDeCaixaHttp;
+import com.suxberger.erp.terminal.telas.caixa.TelaCaixa;
+import com.suxberger.erp.terminal.telas.comum.Dialogos;
 import com.suxberger.erp.terminal.telas.comum.TelaEmConstrucao;
 import com.suxberger.erp.terminal.telas.comum.TelaReconexao;
 import com.suxberger.erp.terminal.telas.terminais.ServicoDeTerminaisHttp;
@@ -245,6 +253,7 @@ class Composicao {
             case TERMINAIS ->
                 new TelaTerminais(new TerminaisViewModel(new ServicoDeTerminaisHttp(api), tarefas, navegador.erros()));
             case PESAGEM -> telaDeBalanca();
+            case CAIXA -> telaDeCaixa();
             default -> new TelaEmConstrucao(modulo.titulo());
         };
     }
@@ -273,6 +282,70 @@ class Composicao {
         configurar.run();
         modelo.carregarProdutos();
         return tela;
+    }
+
+    private Tela telaDeCaixa() {
+        CaixaViewModel modelo = new CaixaViewModel(
+                new ServicoDeCaixaHttp(api),
+                tarefas,
+                repetidor,
+                navegador.erros(),
+                Sinalizador.doSistema(),
+                UUID::randomUUID,
+                sessao,
+                saidaDoCaixa(),
+                Dialogos::pedirPin);
+        TelaCaixa tela = new TelaCaixa(modelo);
+        tela.cancelarAoSair(notificacoes.assinar(
+                TipoMensagem.COMANDA_ALTERADA,
+                m -> modelo.comandaMudou(
+                        notificacoes.dados(m, ComandaAlterada.class).comandaId())));
+        tela.cancelarAoSair(notificacoes.assinar(
+                TipoMensagem.COMANDA_FECHADA,
+                m -> modelo.comandaMudou(notificacoes
+                        .dados(m, com.suxberger.erp.contrato.ws.ComandaFechada.class)
+                        .comandaId())));
+        tela.cancelarAoSair(notificacoes.assinar(TipoMensagem.CATALOGO_ALTERADO, m -> modelo.carregarProdutos()));
+        return tela;
+    }
+
+    /** Impressões e gaveta do caixa nos dispositivos do terminal (simulados até a fase de hardware real). */
+    private SaidaDoCaixa saidaDoCaixa() {
+        return new SaidaDoCaixa() {
+            @Override
+            public boolean comprovante(Comanda comanda, String operador) {
+                return imprimir(Layouts.comprovanteDeFechamento(comanda, operador, nomeDoTerminal));
+            }
+
+            @Override
+            public boolean conferencia(Comanda comanda) {
+                return imprimir(Layouts.conferenciaDeComanda(comanda, nomeDoTerminal));
+            }
+
+            @Override
+            public boolean abrirGaveta() {
+                return hardware.impressora(GerenciadorHardware.Finalidade.GAVETA)
+                        .map(impressora -> {
+                            impressora.abrirGaveta();
+                            return true;
+                        })
+                        .orElse(false);
+            }
+
+            @Override
+            public boolean relatorioDeCaixa(ConferenciaCaixa conferencia, String operador) {
+                return imprimir(Layouts.relatorioDeCaixa(conferencia, operador, nomeDoTerminal));
+            }
+
+            private boolean imprimir(DocumentoImpressao documento) {
+                return hardware.impressora(GerenciadorHardware.Finalidade.COMPROVANTE)
+                        .map(impressora -> {
+                            impressora.imprimir(documento);
+                            return true;
+                        })
+                        .orElse(false);
+            }
+        };
     }
 
     private void imprimirTicket(BalancaViewModel.PesagemLancada lancada, BalancaViewModel modelo) {

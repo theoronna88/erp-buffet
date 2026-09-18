@@ -189,3 +189,39 @@
     -fx-font-size: 18px;
     -fx-text-alignment: center;
 }
+
+/* Caixa */
+.situacao-caixa {
+    -fx-font-size: 16px;
+}
+
+.total {
+    -fx-font-size: 18px;
+}
+
+.total-grande {
+    -fx-font-size: 26px;
+    -fx-font-weight: bold;
+}
+
+.campo-valor {
+    -fx-font-size: 28px;
+}
+
+.botao-pagamento {
+    -fx-min-height: 52px;
+    -fx-font-size: 20px;
+    -fx-alignment: center-left;
+}
+
+.botao-item-pequeno {
+    -fx-min-width: 130px;
+    -fx-min-height: 56px;
+    -fx-font-size: 14px;
+    -fx-text-alignment: center;
+}
+
+.item-cancelado {
+    -fx-text-fill: -color-fg-subtle;
+    -fx-strikethrough: true;
+}

@@ -1,0 +1,382 @@
+package com.suxberger.erp.terminal.telas.caixa;
+
+import com.suxberger.erp.contrato.catalogo.Produto;
+import com.suxberger.erp.contrato.financeiro.SessaoCaixa;
+import com.suxberger.erp.contrato.vendas.Comanda;
+import com.suxberger.erp.contrato.vendas.ComandaResumo;
+import com.suxberger.erp.contrato.vendas.FormaPagamento;
+import com.suxberger.erp.contrato.vendas.ItemComanda;
+import com.suxberger.erp.contrato.vendas.Pagamento;
+import com.suxberger.erp.terminal.impressao.Layouts;
+import com.suxberger.erp.terminal.navegacao.Tela;
+import com.suxberger.erp.terminal.telas.comum.Dialogos;
+import com.suxberger.erp.terminal.ui.Formatos;
+import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Map;
+import java.util.function.Function;
+import javafx.application.Platform;
+import javafx.beans.binding.Bindings;
+import javafx.collections.FXCollections;
+import javafx.collections.ListChangeListener;
+import javafx.event.EventHandler;
+import javafx.geometry.Insets;
+import javafx.geometry.Pos;
+import javafx.scene.Node;
+import javafx.scene.Scene;
+import javafx.scene.control.Button;
+import javafx.scene.control.CheckBox;
+import javafx.scene.control.Label;
+import javafx.scene.control.ListCell;
+import javafx.scene.control.ListView;
+import javafx.scene.control.TextField;
+import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyEvent;
+import javafx.scene.layout.BorderPane;
+import javafx.scene.layout.FlowPane;
+import javafx.scene.layout.GridPane;
+import javafx.scene.layout.HBox;
+import javafx.scene.layout.Priority;
+import javafx.scene.layout.VBox;
+
+/**
+ * Tela de caixa: sessão e comandas abertas à esquerda, a comanda no centro e pagamento/fechamento à direita. Atalhos:
+ * F1 Dinheiro, F2 Crédito, F3 Débito, F4 Pix, F5 Voucher, F12 Fechar.
+ */
+public class TelaCaixa implements Tela {
+
+    private static final List<FormaPagamento> ATALHOS = List.of(
+            FormaPagamento.DINHEIRO,
+            FormaPagamento.CREDITO,
+            FormaPagamento.DEBITO,
+            FormaPagamento.PIX,
+            FormaPagamento.VOUCHER);
+
+    private final CaixaViewModel modelo;
+    private final List<Runnable> aoSair = new ArrayList<>();
+    private final BorderPane raiz = new BorderPane();
+    private final TextField campoComanda = new TextField();
+    private final ListView<ItemComanda> itens = new ListView<>();
+    private final ListView<Pagamento> pagamentos = new ListView<>();
+    private final EventHandler<KeyEvent> atalhos = this::atalho;
+
+    public TelaCaixa(CaixaViewModel modelo) {
+        this.modelo = modelo;
+        raiz.getStyleClass().add("tela-caixa");
+        raiz.setLeft(lateral());
+        raiz.setCenter(centro());
+        raiz.setRight(pagamento());
+        raiz.setBottom(mensagem());
+        raiz.sceneProperty().addListener((obs, antes, agora) -> {
+            if (antes != null) {
+                antes.removeEventFilter(KeyEvent.KEY_PRESSED, atalhos);
+            }
+            if (agora != null) {
+                agora.addEventFilter(KeyEvent.KEY_PRESSED, atalhos);
+                Platform.runLater(campoComanda::requestFocus);
+            }
+        });
+        modelo.carregar();
+    }
+
+    public void cancelarAoSair(Runnable cancelamento) {
+        aoSair.add(cancelamento);
+    }
+
+    @Override
+    public Node raiz() {
+        return raiz;
+    }
+
+    @Override
+    public void recarregar() {
+        modelo.carregar();
+    }
+
+    @Override
+    public void aoSair() {
+        Scene cena = raiz.getScene();
+        if (cena != null) {
+            cena.removeEventFilter(KeyEvent.KEY_PRESSED, atalhos);
+        }
+        aoSair.forEach(Runnable::run);
+        aoSair.clear();
+    }
+
+    // ---- lateral: sessão e comandas abertas ----
+
+    private Node lateral() {
+        Label situacao = new Label();
+        situacao.setWrapText(true);
+        situacao.getStyleClass().add("situacao-caixa");
+        situacao.textProperty()
+                .bind(Bindings.createStringBinding(
+                        () -> descricao(modelo.sessaoCaixaProperty().get()), modelo.sessaoCaixaProperty()));
+
+        TextField fundo = new TextField("100,00");
+        Button abrir = new Button("Abrir caixa");
+        abrir.getStyleClass().add("accent");
+        abrir.setOnAction(e -> modelo.abrirCaixa(fundo.getText()));
+        VBox abertura = new VBox(6, new Label("Fundo de troco (R$)"), fundo, abrir);
+        abertura.visibleProperty().bind(modelo.sessaoCaixaProperty().isNull().and(modelo.carregadoProperty()));
+        abertura.managedProperty().bind(abertura.visibleProperty());
+
+        Button sangria = new Button("Sangria");
+        sangria.setOnAction(
+                e -> Dialogos.pedirValorEMotivo("Sangria", "").ifPresent(v -> modelo.sangria(v.valor(), v.motivo())));
+        Button suprimento = new Button("Suprimento");
+        suprimento.setOnAction(e ->
+                Dialogos.pedirValorEMotivo("Suprimento", "").ifPresent(v -> modelo.suprimento(v.valor(), v.motivo())));
+        Button fechar = new Button("Fechar caixa");
+        fechar.getStyleClass().add("danger");
+        fechar.setOnAction(e ->
+                Dialogos.pedirContagem(Arrays.asList(FormaPagamento.values())).ifPresent(modelo::fecharCaixa));
+        HBox movimentos = new HBox(6, sangria, suprimento, fechar);
+        movimentos.visibleProperty().bind(modelo.sessaoCaixaProperty().isNotNull());
+        movimentos.managedProperty().bind(movimentos.visibleProperty());
+
+        ListView<ComandaResumo> abertas = new ListView<>(modelo.abertas());
+        abertas.setCellFactory(l -> celula(c -> "Comanda " + c.numero() + "   " + Formatos.dinheiro(c.total()) + "   ("
+                + c.quantidadeItens() + " itens)"));
+        abertas.setOnMouseClicked(e -> {
+            ComandaResumo escolhida = abertas.getSelectionModel().getSelectedItem();
+            if (escolhida != null) {
+                modelo.selecionar(escolhida);
+            }
+        });
+        VBox.setVgrow(abertas, Priority.ALWAYS);
+
+        VBox lateral = new VBox(10, secao("Caixa"), situacao, abertura, movimentos, secao("Comandas abertas"), abertas);
+        lateral.setPadding(new Insets(12));
+        lateral.setPrefWidth(320);
+        return lateral;
+    }
+
+    // ---- centro: comanda ----
+
+    private Node centro() {
+        campoComanda.setPromptText("Leia ou digite a comanda");
+        campoComanda.getStyleClass().add("campo-comanda");
+        campoComanda.textProperty().bindBidirectional(modelo.numeroDigitadoProperty());
+        campoComanda.setOnAction(e -> modelo.lerComanda());
+        Label titulo = new Label();
+        titulo.getStyleClass().add("comanda-atual");
+        titulo.textProperty()
+                .bind(Bindings.createStringBinding(
+                        () -> modelo.comandaProperty().get() == null
+                                ? "Nenhuma comanda"
+                                : "Comanda " + modelo.comandaProperty().get().numero(),
+                        modelo.comandaProperty()));
+        HBox topo = new HBox(12, new Label("Comanda"), campoComanda, titulo);
+        topo.setAlignment(Pos.CENTER_LEFT);
+
+        itens.setCellFactory(l -> new ListCell<>() {
+            @Override
+            protected void updateItem(ItemComanda item, boolean vazio) {
+                super.updateItem(item, vazio);
+                getStyleClass().remove("item-cancelado");
+                if (vazio || item == null) {
+                    setText(null);
+                    return;
+                }
+                String detalhe =
+                        item.pesoGramas() != null ? Formatos.peso(item.pesoGramas()) : item.quantidade() + " un";
+                setText(item.descricao() + "   " + detalhe + "   " + Formatos.dinheiro(item.valorTotal())
+                        + (item.cancelado() ? "   (cancelado: " + item.motivoCancelamento() + ")" : ""));
+                if (item.cancelado()) {
+                    getStyleClass().add("item-cancelado");
+                }
+            }
+        });
+        VBox.setVgrow(itens, Priority.ALWAYS);
+        Button cancelarItem = new Button("Cancelar item selecionado");
+        cancelarItem.setOnAction(e -> {
+            ItemComanda item = itens.getSelectionModel().getSelectedItem();
+            if (item != null && !item.cancelado()) {
+                Dialogos.pedirMotivo("Cancelar " + item.descricao()).ifPresent(m -> modelo.cancelarItem(item, m));
+            }
+        });
+
+        pagamentos.setCellFactory(l -> celula(p -> Layouts.nomeDaForma(p.forma()) + "   "
+                + Formatos.dinheiro(p.valor())
+                + (p.valorRecebido() != null ? "   (recebido " + Formatos.dinheiro(p.valorRecebido()) + ")" : "")));
+        pagamentos.setPrefHeight(110);
+        Button removerPagamento = new Button("Remover pagamento");
+        removerPagamento.setOnAction(e -> {
+            Pagamento pagamento = pagamentos.getSelectionModel().getSelectedItem();
+            if (pagamento != null) {
+                modelo.removerPagamento(pagamento);
+            }
+        });
+
+        modelo.comandaProperty().addListener((obs, antes, agora) -> {
+            itens.setItems(FXCollections.observableArrayList(agora == null ? List.of() : agora.itens()));
+            pagamentos.setItems(FXCollections.observableArrayList(agora == null ? List.of() : agora.pagamentos()));
+        });
+
+        VBox centro =
+                new VBox(10, topo, itens, cancelarItem, totais(), secao("Pagamentos"), pagamentos, removerPagamento);
+        centro.setPadding(new Insets(12));
+        return centro;
+    }
+
+    private Node totais() {
+        GridPane grade = new GridPane();
+        grade.setHgap(24);
+        grade.setVgap(4);
+        String[] rotulos = {"Subtotal", "Desconto", "Total", "Pago", "Restante", "Troco"};
+        List<Function<Comanda, BigDecimal>> valores = List.of(
+                Comanda::subtotal,
+                Comanda::desconto,
+                Comanda::total,
+                Comanda::totalPago,
+                Comanda::restante,
+                Comanda::troco);
+        for (int i = 0; i < rotulos.length; i++) {
+            Function<Comanda, BigDecimal> valor = valores.get(i);
+            Label numero = new Label();
+            numero.getStyleClass().add(i == 2 || i == 4 || i == 5 ? "total-grande" : "total");
+            numero.textProperty()
+                    .bind(Bindings.createStringBinding(
+                            () -> modelo.comandaProperty().get() == null
+                                    ? "—"
+                                    : Formatos.dinheiro(
+                                            valor.apply(modelo.comandaProperty().get())),
+                            modelo.comandaProperty()));
+            grade.add(new Label(rotulos[i]), (i % 3) * 2, i / 3);
+            grade.add(numero, (i % 3) * 2 + 1, i / 3);
+        }
+        return grade;
+    }
+
+    // ---- direita: pagamento e fechamento ----
+
+    private Node pagamento() {
+        TextField valor = new TextField();
+        valor.getStyleClass().add("campo-valor");
+        valor.textProperty().bindBidirectional(modelo.valorPagamentoProperty());
+
+        VBox formas = new VBox(6);
+        for (int i = 0; i < ATALHOS.size(); i++) {
+            FormaPagamento forma = ATALHOS.get(i);
+            Button botao = new Button("F" + (i + 1) + "  " + Layouts.nomeDaForma(forma));
+            botao.getStyleClass().add("botao-pagamento");
+            botao.setMaxWidth(Double.MAX_VALUE);
+            botao.setFocusTraversable(false);
+            botao.setOnAction(e -> modelo.pagar(forma));
+            formas.getChildren().add(botao);
+        }
+
+        TextField cpf = new TextField();
+        cpf.setPromptText("CPF/CNPJ na nota (opcional)");
+        cpf.textProperty().bindBidirectional(modelo.documentoProperty());
+        CheckBox notaGrande = new CheckBox("Nota grande (NF-e)");
+        notaGrande.selectedProperty().bindBidirectional(modelo.notaGrandeProperty());
+
+        Button fechar = new Button("F12  Fechar comanda");
+        fechar.getStyleClass().addAll("accent", "botao-grande");
+        fechar.setMaxWidth(Double.MAX_VALUE);
+        fechar.disableProperty().bind(modelo.ocupadoProperty());
+        fechar.setOnAction(e -> modelo.fechar());
+
+        Button desconto = new Button("Desconto…");
+        desconto.setOnAction(e -> Dialogos.pedirValorEMotivo("Desconto", "")
+                .ifPresent(v -> modelo.aplicarDesconto(v.valor(), v.motivo())));
+        Button cancelar = new Button("Cancelar comanda…");
+        cancelar.getStyleClass().add("danger");
+        cancelar.setOnAction(e -> Dialogos.pedirMotivo("Cancelar comanda").ifPresent(modelo::cancelarComanda));
+        Button conferencia = new Button("Imprimir conferência");
+        conferencia.setOnAction(e -> modelo.imprimirConferencia());
+        HBox outras = new HBox(6, desconto, cancelar);
+
+        FlowPane rapidos = new FlowPane(6, 6);
+        rapidos.setPrefWrapLength(300);
+        Runnable montar = () -> {
+            rapidos.getChildren().clear();
+            for (Produto produto : modelo.produtosUnitarios()) {
+                Button botao = new Button(produto.nome() + "\n" + Formatos.dinheiro(produto.preco()));
+                botao.getStyleClass().add("botao-item-pequeno");
+                botao.setFocusTraversable(false);
+                botao.setOnAction(e -> modelo.lancarItem(produto));
+                rapidos.getChildren().add(botao);
+            }
+        };
+        modelo.produtosUnitarios().addListener((ListChangeListener<Produto>) m -> montar.run());
+
+        VBox direita = new VBox(
+                8,
+                secao("Pagamento"),
+                new Label("Valor (R$)"),
+                valor,
+                formas,
+                cpf,
+                notaGrande,
+                fechar,
+                outras,
+                conferencia,
+                secao("Itens rápidos"),
+                rapidos);
+        direita.setPadding(new Insets(12));
+        direita.setPrefWidth(330);
+        return direita;
+    }
+
+    private Node mensagem() {
+        Label mensagem = new Label();
+        mensagem.getStyleClass().add("mensagem-operacao");
+        mensagem.textProperty().bind(modelo.mensagemProperty());
+        mensagem.setWrapText(true);
+        mensagem.setMaxWidth(Double.MAX_VALUE);
+        modelo.mensagemDeErroProperty().addListener((obs, antes, erro) -> {
+            mensagem.getStyleClass().removeAll("mensagem-sucesso", "mensagem-erro");
+            mensagem.getStyleClass().add(erro ? "mensagem-erro" : "mensagem-sucesso");
+        });
+        BorderPane.setMargin(mensagem, new Insets(0, 12, 12, 12));
+        return mensagem;
+    }
+
+    private void atalho(KeyEvent evento) {
+        KeyCode tecla = evento.getCode();
+        int indice = List.of(KeyCode.F1, KeyCode.F2, KeyCode.F3, KeyCode.F4, KeyCode.F5)
+                .indexOf(tecla);
+        if (indice >= 0) {
+            modelo.pagar(ATALHOS.get(indice));
+            evento.consume();
+        } else if (tecla == KeyCode.F12) {
+            modelo.fechar();
+            evento.consume();
+        }
+    }
+
+    private static String descricao(SessaoCaixa sessao) {
+        if (sessao == null) {
+            return "Caixa fechado.";
+        }
+        return "Aberto às " + Formatos.hora(sessao.abertaEm()) + "\nFundo: " + Formatos.dinheiro(sessao.fundoTroco())
+                + "\nVendas: " + Formatos.dinheiro(sessao.totalVendas()) + " (" + sessao.comandasFechadas()
+                + " comandas)";
+    }
+
+    private static Label secao(String titulo) {
+        Label rotulo = new Label(titulo);
+        rotulo.getStyleClass().add("secao");
+        return rotulo;
+    }
+
+    private static <T> ListCell<T> celula(Function<T, String> texto) {
+        return new ListCell<>() {
+            @Override
+            protected void updateItem(T item, boolean vazio) {
+                super.updateItem(item, vazio);
+                setText(vazio || item == null ? null : texto.apply(item));
+            }
+        };
+    }
+
+    @SuppressWarnings("unused")
+    private static Map<String, String> nada() {
+        return Map.of();
+    }
+}

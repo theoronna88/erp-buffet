@@ -11,6 +11,7 @@ import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Supplier;
 import tools.jackson.core.JacksonException;
@@ -89,6 +90,26 @@ public class ClienteApi {
                         .POST(corpo(corpo))
                         .build()),
                 json.constructType(tipo));
+    }
+
+    /**
+     * POST com cabeçalhos extras (ex.: {@code X-Autorizador-Pin} numa ação que exige autorização de gerente) e chave
+     * de idempotência opcional.
+     */
+    public <T> T post(
+            String caminho,
+            Object corpo,
+            Class<T> tipo,
+            Optional<UUID> chaveIdempotencia,
+            Map<String, String> cabecalhosExtras) {
+        HttpRequest.Builder construtor = requisicao(caminho).header("Content-Type", "application/json");
+        chaveIdempotencia.ifPresent(c -> construtor.header(Cabecalhos.IDEMPOTENCY_KEY, c.toString()));
+        cabecalhosExtras.forEach(construtor::header);
+        return ler(enviar(construtor.POST(corpo(corpo)).build()), json.constructType(tipo));
+    }
+
+    public <T> T delete(String caminho, Class<T> tipo) {
+        return ler(enviar(requisicao(caminho).DELETE().build()), json.constructType(tipo));
     }
 
     public <T> T put(String caminho, Object corpo, Class<T> tipo) {

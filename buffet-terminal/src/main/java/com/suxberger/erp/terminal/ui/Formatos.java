@@ -24,6 +24,25 @@ public final class Formatos {
         return formato.format(valor).replace(' ', ' ');
     }
 
+    /** Valor digitado pelo operador ({@code "44,85"}, {@code "44.85"}, {@code "R$ 1.044,85"}). */
+    public static BigDecimal lerValor(String texto) {
+        String limpo =
+                texto == null ? "" : texto.replace("R$", "").replace(" ", "").strip();
+        if (limpo.contains(",")) {
+            limpo = limpo.replace(".", "").replace(',', '.');
+        }
+        try {
+            return new BigDecimal(limpo).setScale(2, java.math.RoundingMode.HALF_UP);
+        } catch (NumberFormatException e) {
+            throw new IllegalArgumentException("Valor inválido: \"" + texto + "\".");
+        }
+    }
+
+    /** Valor para o campo de digitação: {@code 44.85} → {@code "44,85"}. */
+    public static String valorEditavel(BigDecimal valor) {
+        return valor.setScale(2, java.math.RoundingMode.HALF_UP).toPlainString().replace('.', ',');
+    }
+
     /** {@code 520} → {@code "0,520 kg"}. */
     public static String peso(int gramas) {
         return String.format(BRASIL, "%.3f kg", gramas / 1000.0);
