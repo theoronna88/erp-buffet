@@ -20,6 +20,9 @@ class SegurancaConfig {
                 .authorizeHttpRequests(requisicoes -> requisicoes
                         .requestMatchers("/actuator/health", "/actuator/health/**")
                         .permitAll()
+                        // Provisório: o handshake passa a exigir o terminal autenticado na etapa 1.4.
+                        .requestMatchers("/ws")
+                        .permitAll()
                         .anyRequest()
                         .denyAll())
                 .exceptionHandling(

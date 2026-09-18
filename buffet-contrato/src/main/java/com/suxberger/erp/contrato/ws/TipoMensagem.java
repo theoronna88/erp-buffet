@@ -1,0 +1,15 @@
+package com.suxberger.erp.contrato.ws;
+
+/** Tipos de mensagem do WebSocket {@code /ws} (seção 9.8 do plano). */
+public enum TipoMensagem {
+    /** Terminal → servidor: sinal de vida. */
+    PING,
+    /** Servidor → terminal: resposta ao {@link #PING}. */
+    PONG,
+    COMANDA_ALTERADA,
+    COMANDA_FECHADA,
+    CATALOGO_ALTERADO,
+    SESSAO_ENCERRADA,
+    CONFIG_TERMINAL_ALTERADA,
+    TESTE_HARDWARE_SOLICITADO
+}
