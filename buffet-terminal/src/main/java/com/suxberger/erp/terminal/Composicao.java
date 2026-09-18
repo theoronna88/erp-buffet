@@ -48,6 +48,9 @@ import com.suxberger.erp.terminal.telas.caixa.TelaCaixa;
 import com.suxberger.erp.terminal.telas.comum.Dialogos;
 import com.suxberger.erp.terminal.telas.comum.TelaEmConstrucao;
 import com.suxberger.erp.terminal.telas.comum.TelaReconexao;
+import com.suxberger.erp.terminal.telas.operadores.OperadoresViewModel;
+import com.suxberger.erp.terminal.telas.operadores.ServicoDeOperadoresHttp;
+import com.suxberger.erp.terminal.telas.operadores.TelaOperadores;
 import com.suxberger.erp.terminal.telas.terminais.ServicoDeTerminaisHttp;
 import com.suxberger.erp.terminal.telas.terminais.TelaTerminais;
 import com.suxberger.erp.terminal.telas.terminais.TerminaisViewModel;
@@ -272,6 +275,9 @@ class Composicao {
                 TelaCadastros tela = new TelaCadastros(modelo);
                 yield tela;
             }
+            case OPERADORES ->
+                new TelaOperadores(new OperadoresViewModel(
+                        new ServicoDeOperadoresHttp(api), tarefas, navegador.erros(), sessao::tem));
             default -> new TelaEmConstrucao(modulo.titulo());
         };
     }

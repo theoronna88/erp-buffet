@@ -6,6 +6,7 @@ import com.suxberger.erp.contrato.acesso.SalvarPapel;
 import com.suxberger.erp.servidor.acesso.ExigePermissao;
 import jakarta.validation.Valid;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -23,9 +24,11 @@ import org.springframework.web.bind.annotation.RestController;
 class PapelController {
 
     private final PapelService servico;
+    private final LimiteDeDelegacao limite;
 
-    PapelController(PapelService servico) {
+    PapelController(PapelService servico, LimiteDeDelegacao limite) {
         this.servico = servico;
+        this.limite = limite;
     }
 
     @GetMapping
@@ -38,12 +41,15 @@ class PapelController {
     @ResponseStatus(HttpStatus.CREATED)
     @ExigePermissao(Permissao.GERENCIAR_PAPEIS)
     Papel criar(@Valid @RequestBody SalvarPapel dados) {
+        limite.exigirPodeConceder(dados.permissoes());
         return servico.criar(dados);
     }
 
     @PutMapping("/{id}")
     @ExigePermissao(Permissao.GERENCIAR_PAPEIS)
     Papel alterar(@PathVariable UUID id, @Valid @RequestBody SalvarPapel dados) {
+        limite.exigirPodeAtribuir(Set.of(id));
+        limite.exigirPodeConceder(dados.permissoes());
         return servico.alterar(id, dados);
     }
 
@@ -51,6 +57,7 @@ class PapelController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @ExigePermissao(Permissao.GERENCIAR_PAPEIS)
     void excluir(@PathVariable UUID id) {
+        limite.exigirPodeAtribuir(Set.of(id));
         servico.excluir(id);
     }
 }

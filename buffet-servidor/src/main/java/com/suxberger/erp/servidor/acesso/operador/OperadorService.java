@@ -6,6 +6,7 @@ import com.suxberger.erp.servidor.acesso.papel.PapelService;
 import com.suxberger.erp.servidor.plataforma.ErroNegocioException;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -66,6 +67,15 @@ public class OperadorService {
         operador.alterar(dados.nome(), dados.ativo(), dados.papeis());
         eventos.publishEvent(new OperadorAlterado(id));
         return paraDto(operador);
+    }
+
+    @Transactional(readOnly = true)
+    public Set<UUID> papeisDe(UUID id) {
+        return operadores
+                .findById(id)
+                .map(o -> Set.copyOf(o.getPapeis()))
+                .orElseThrow(
+                        () -> new ErroNegocioException(CodigoErro.RECURSO_NAO_ENCONTRADO, "Operador não encontrado."));
     }
 
     /** O operador ativo dono do PIN, se houver. */

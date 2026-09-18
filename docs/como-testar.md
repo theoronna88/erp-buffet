@@ -65,7 +65,8 @@ Os três já estão pareados (não passam pela tela de instalação). O aplicati
 
 - "Terminais e hardware" (só o técnico, PIN 4444): lista os terminais, revoga, e muda balança/impressoras de qualquer terminal; a mudança vale na hora, sem reiniciar o terminal afetado.
 - "Cadastros" (PIN 3333): produtos por quilo e unitários, categorias. Produto não se apaga: desative-o e ele some da balança e do caixa.
-- "Relatórios" e "Operadores e papéis" aparecem no menu, mas as telas são da Fase 4 (por enquanto, "em construção").
+- "Operadores e papéis": cadastrar operadores (nome, PIN, papéis) e montar papéis. Ninguém concede o que não tem: o gerente não atribui o papel Suporte, não cria papel com permissão do técnico e não altera o técnico (tente: o servidor recusa).
+- "Relatórios" aparece no menu, mas a tela é da Fase 4 (por enquanto, "em construção").
 
 **Parear um terminal novo (tarefa do técnico)**
 
@@ -111,5 +112,5 @@ Na próxima subida do servidor com o perfil `dev`, os dados de exemplo são recr
 
 - Hardware real (Toledo Prix 3, térmicas ESC/POS, A4) ainda não integrado: tudo é simulado.
 - Emissão fiscal desativada: cada comanda fechada gera um registro `NAO_EMITIDO`.
-- Telas de relatórios e operadores são da Fase 4. Até lá, operadores podem ser mantidos pela API (`/api/v1/operadores`).
+- A tela de relatórios é da Fase 4.
 - Reabertura de comanda fechada é da Fase 4.
