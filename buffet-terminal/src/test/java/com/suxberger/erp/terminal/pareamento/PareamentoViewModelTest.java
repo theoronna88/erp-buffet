@@ -133,14 +133,24 @@ class PareamentoViewModelTest {
     }
 
     @Test
-    void enderecoInvalidoNaoTentaParear() {
+    void servidorPeloNomeRecebeHttpEPortaPadrao() {
+        assertThat(PareamentoViewModel.endereco("BUFFET-SERVIDOR")).contains(URI.create("http://BUFFET-SERVIDOR:8080"));
+        assertThat(PareamentoViewModel.endereco(" buffet-servidor.local/ "))
+                .contains(URI.create("http://buffet-servidor.local:8080"));
+        assertThat(PareamentoViewModel.endereco("192.168.0.10")).contains(URI.create("http://192.168.0.10:8080"));
+        assertThat(PareamentoViewModel.endereco("http://servidor:9090/api"))
+                .contains(URI.create("http://servidor:9090"));
+    }
+
+    @Test
+    void servidorEmBrancoNaoTentaParear() {
         PareamentoViewModel modelo = preenchido();
-        modelo.servidorProperty().set("192.168.0.10");
+        modelo.servidorProperty().set("http://");
 
         modelo.parear();
 
         assertThat(pedidos).isEmpty();
-        assertThat(modelo.mensagemProperty().get()).contains("endereço do servidor");
+        assertThat(modelo.mensagemProperty().get()).contains("nome do servidor");
     }
 
     private PareamentoViewModel preenchido() {

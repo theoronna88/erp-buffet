@@ -34,7 +34,7 @@ public class PareamentoViewModel {
     private final String versaoApp;
     private final Consumer<ConfiguracaoTerminal> aoParear;
 
-    private final StringProperty servidor = new SimpleStringProperty("http://");
+    private final StringProperty servidor = new SimpleStringProperty("");
     private final StringProperty senha = new SimpleStringProperty("");
     private final StringProperty nome = new SimpleStringProperty("");
     private final BooleanProperty substituir = new SimpleBooleanProperty();
@@ -119,7 +119,7 @@ public class PareamentoViewModel {
     private Optional<URI> validar() {
         Optional<URI> endereco = endereco(servidor.get());
         if (endereco.isEmpty()) {
-            mensagem.set("Informe o endereço do servidor, por exemplo http://192.168.0.10:8080");
+            mensagem.set("Informe o nome do servidor, por exemplo BUFFET-SERVIDOR (ou o IP).");
         } else if (senha.get().isBlank()) {
             mensagem.set("Informe a senha de instalação.");
             return Optional.empty();
@@ -135,12 +135,27 @@ public class PareamentoViewModel {
                         : Mensagens.de(erro));
     }
 
+    static final int PORTA_PADRAO = 8080;
+
+    /**
+     * Endereço do servidor como o técnico digitou, de preferência pelo nome da máquina ({@code BUFFET-SERVIDOR}), que
+     * continua valendo se o IP mudar. Sem {@code http://} e sem porta, completa com {@code http://} e {@code :8080}.
+     */
     static Optional<URI> endereco(String texto) {
+        String limpo = texto == null ? "" : texto.strip().replaceAll("/+$", "");
+        if (limpo.isEmpty() || limpo.matches("https?:?/*")) {
+            return Optional.empty();
+        }
+        if (!limpo.contains("://")) {
+            limpo = "http://" + limpo;
+        }
         try {
-            URI uri = URI.create(texto.strip().replaceAll("/+$", ""));
-            return ("http".equals(uri.getScheme()) || "https".equals(uri.getScheme())) && uri.getHost() != null
-                    ? Optional.of(uri)
-                    : Optional.empty();
+            URI uri = URI.create(limpo);
+            if (!("http".equals(uri.getScheme()) || "https".equals(uri.getScheme())) || uri.getHost() == null) {
+                return Optional.empty();
+            }
+            int porta = uri.getPort() == -1 ? PORTA_PADRAO : uri.getPort();
+            return Optional.of(URI.create(uri.getScheme() + "://" + uri.getHost() + ":" + porta));
         } catch (IllegalArgumentException e) {
             return Optional.empty();
         }

@@ -70,7 +70,7 @@ Os três já estão pareados (não passam pela tela de instalação). O aplicati
 
 1. Abra um terminal apontando para um arquivo que ainda não existe:
    `./mvnw -pl buffet-terminal exec:java -Dexec.args="--config=/tmp/terminal-novo.properties"`
-2. Na tela "Instalação do terminal": endereço `http://localhost:8080`, senha de instalação `instalar` (só no perfil `dev`; em produção é definida na instalação do servidor) e o nome do terminal.
+2. Na tela "Instalação do terminal": nome do servidor `localhost` (na loja, o nome do servidor, ex.: `BUFFET-SERVIDOR`), senha de instalação `instalar` (só no perfil `dev`; em produção é definida na instalação do servidor) e o nome do terminal.
 3. Para substituir um PC, marque "Esta máquina substitui um terminal existente", clique em "Buscar terminais" e escolha o terminal: o PC novo herda nome e configuração.
 
 **Fechamento de caixa que não bate**

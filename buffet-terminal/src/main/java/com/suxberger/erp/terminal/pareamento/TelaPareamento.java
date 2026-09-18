@@ -24,7 +24,7 @@ public class TelaPareamento extends VBox {
         explicacao.setWrapText(true);
 
         TextField servidor = new TextField();
-        servidor.setPromptText("http://192.168.0.10:8080");
+        servidor.setPromptText("BUFFET-SERVIDOR");
         servidor.textProperty().bindBidirectional(modelo.servidorProperty());
 
         PasswordField senha = new PasswordField();
@@ -66,7 +66,7 @@ public class TelaPareamento extends VBox {
                 .addAll(
                         titulo,
                         explicacao,
-                        new Label("Endereço do servidor"),
+                        new Label("Nome do servidor (ou IP)"),
                         servidor,
                         new Label("Senha de instalação"),
                         senha,
