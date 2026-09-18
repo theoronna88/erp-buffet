@@ -14,7 +14,7 @@ import org.springframework.security.web.SecurityFilterChain;
 class SegurancaConfig {
 
     @Bean
-    SecurityFilterChain segurancaHttp(HttpSecurity http) throws Exception {
+    SecurityFilterChain segurancaHttp(HttpSecurity http, RespostasDeSeguranca respostas) throws Exception {
         return http.csrf(csrf -> csrf.disable())
                 .sessionManagement(sessao -> sessao.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(requisicoes -> requisicoes
@@ -22,6 +22,8 @@ class SegurancaConfig {
                         .permitAll()
                         .anyRequest()
                         .denyAll())
+                .exceptionHandling(
+                        erros -> erros.authenticationEntryPoint(respostas).accessDeniedHandler(respostas))
                 .build();
     }
 }
