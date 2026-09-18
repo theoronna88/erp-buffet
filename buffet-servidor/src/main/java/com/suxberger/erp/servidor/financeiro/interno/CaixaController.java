@@ -2,6 +2,7 @@ package com.suxberger.erp.servidor.financeiro.interno;
 
 import com.suxberger.erp.contrato.acesso.Permissao;
 import com.suxberger.erp.contrato.financeiro.AbrirSessaoCaixa;
+import com.suxberger.erp.contrato.financeiro.AprovarFechamentoCaixa;
 import com.suxberger.erp.contrato.financeiro.ConferenciaCaixa;
 import com.suxberger.erp.contrato.financeiro.FecharSessaoCaixa;
 import com.suxberger.erp.contrato.financeiro.MovimentoAvulso;
@@ -9,6 +10,7 @@ import com.suxberger.erp.contrato.financeiro.SessaoCaixa;
 import com.suxberger.erp.servidor.acesso.ExigePermissao;
 import com.suxberger.erp.servidor.plataforma.Idempotente;
 import jakarta.validation.Valid;
+import java.util.List;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -55,9 +57,30 @@ class CaixaController {
         return caixa.suprimento(id, suprimento.valor(), suprimento.motivo());
     }
 
+    /** Confere a contagem sem fechar nada (o operador vê se bate antes de confirmar). */
+    @PostMapping("/{id}/conferencia")
+    ConferenciaCaixa conferir(@PathVariable UUID id, @Valid @RequestBody FecharSessaoCaixa contagem) {
+        return caixa.conferir(id, contagem.contado());
+    }
+
+    /** Fecha; se não bater, exige justificativa e fica aguardando a aprovação de um gerente. */
     @PostMapping("/{id}/fechamento")
     @Idempotente
     ConferenciaCaixa fechar(@PathVariable UUID id, @Valid @RequestBody FecharSessaoCaixa fechamento) {
-        return caixa.fechar(id, fechamento.contado());
+        return caixa.fechar(id, fechamento.contado(), fechamento.justificativa());
+    }
+
+    /** Gerente aprova (com justificativa) ou corrige (com parecer e contagem certa) o caixa que não bateu. */
+    @PostMapping("/{id}/aprovacao")
+    @ExigePermissao(value = Permissao.APROVAR_FECHAMENTO_CAIXA, permiteAutorizacao = true)
+    ConferenciaCaixa aprovar(@PathVariable UUID id, @Valid @RequestBody AprovarFechamentoCaixa decisao) {
+        return caixa.aprovar(id, decisao);
+    }
+
+    /** Fechamentos que esperam um gerente (para a tela de gerência). */
+    @GetMapping("/aguardando-aprovacao")
+    @ExigePermissao(Permissao.APROVAR_FECHAMENTO_CAIXA)
+    List<SessaoCaixa> aguardandoAprovacao() {
+        return caixa.aguardandoAprovacao();
     }
 }

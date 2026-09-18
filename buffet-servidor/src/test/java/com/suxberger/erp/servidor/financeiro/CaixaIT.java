@@ -9,11 +9,14 @@ import com.suxberger.erp.contrato.api.Cabecalhos;
 import com.suxberger.erp.contrato.catalogo.Produto;
 import com.suxberger.erp.contrato.erro.ProblemaApi;
 import com.suxberger.erp.contrato.financeiro.AbrirSessaoCaixa;
+import com.suxberger.erp.contrato.financeiro.AprovarFechamentoCaixa;
 import com.suxberger.erp.contrato.financeiro.ConferenciaCaixa;
+import com.suxberger.erp.contrato.financeiro.DecisaoFechamentoCaixa;
 import com.suxberger.erp.contrato.financeiro.FecharSessaoCaixa;
 import com.suxberger.erp.contrato.financeiro.MovimentoAvulso;
 import com.suxberger.erp.contrato.financeiro.ResumoPorForma;
 import com.suxberger.erp.contrato.financeiro.SessaoCaixa;
+import com.suxberger.erp.contrato.financeiro.StatusSessaoCaixa;
 import com.suxberger.erp.contrato.financeiro.ValorPorForma;
 import com.suxberger.erp.contrato.vendas.AplicarDesconto;
 import com.suxberger.erp.contrato.vendas.Cancelamento;
@@ -220,7 +223,7 @@ class CaixaIT {
     }
 
     @Test
-    void sangriaSuprimentoEConferenciaBatemComAsVendasPorForma() {
+    void sangriaESuprimentoEntramNoDinheiroEsperadoEOCaixaQueBateFechaDireto() {
         SessaoCaixa sessao = abrirCaixa("100.00");
         Comanda comanda = comandaDe44e85(numeroLivre());
         pagar(comanda.id(), FormaPagamento.CREDITO, "30.00");
@@ -237,31 +240,128 @@ class CaixaIT {
         assertThat(codigo(movimento(sessao.id(), "sangrias", "1000.00", caixa.withAutorizador(gerente.pin()))))
                 .isEqualTo("SALDO_INSUFICIENTE");
 
-        // Dinheiro esperado: 100 + 14,85 + 50 − 20 = 144,85. Contamos 140,00 (faltam 4,85).
-        HttpResponse<String> resposta = cliente.post(
-                "/api/v1/caixa/sessoes/" + sessao.id() + "/fechamento",
-                json.writeValueAsString(new FecharSessaoCaixa(List.of(
-                        new ValorPorForma(FormaPagamento.DINHEIRO, new BigDecimal("140.00")),
-                        new ValorPorForma(FormaPagamento.CREDITO, new BigDecimal("30.00"))))),
-                caixa.cabecalhosCom(
-                        Cabecalhos.IDEMPOTENCY_KEY, UUID.randomUUID().toString()));
+        // Dinheiro esperado: 100 + 14,85 + 50 − 20 = 144,85; crédito 30,00. Contagem certa: fecha sem aprovação.
+        HttpResponse<String> resposta = fecharCaixa(sessao.id(), contagem("144.85", "30.00"), null, UUID.randomUUID());
 
         assertThat(resposta.statusCode()).as(resposta.body()).isEqualTo(200);
         ConferenciaCaixa conferencia = json.readValue(resposta.body(), ConferenciaCaixa.class);
+        assertThat(conferencia.status()).isEqualTo(StatusSessaoCaixa.FECHADA);
+        assertThat(conferencia.divergente()).isFalse();
         assertThat(conferencia.comandasFechadas()).isEqualTo(1);
-        assertThat(conferencia.linhas())
-                .anySatisfy(l -> {
-                    assertThat(l.forma()).isEqualTo(FormaPagamento.DINHEIRO);
-                    assertThat(l.esperado()).isEqualByComparingTo("144.85");
-                    assertThat(l.diferenca()).isEqualByComparingTo("-4.85");
-                })
-                .anySatisfy(l -> {
-                    assertThat(l.forma()).isEqualTo(FormaPagamento.CREDITO);
-                    assertThat(l.diferenca()).isEqualByComparingTo("0");
-                });
-        assertThat(conferencia.diferencaTotal()).isEqualByComparingTo("-4.85");
         assertThat(codigo(cliente.get("/api/v1/caixa/sessoes/atual", caixa.cabecalhos())))
                 .isEqualTo("CAIXA_FECHADO");
+    }
+
+    @Test
+    void sobraNumaFormaNaoCompensaFaltaNoutraEExigeJustificativa() {
+        SessaoCaixa sessao = caixaComVendaEmCreditoEDinheiro();
+        // Tudo contado como dinheiro: a diferença total dá zero, mas crédito e dinheiro não batem.
+        List<ValorPorForma> tudoEmDinheiro = contagem("144.85", "0.00");
+
+        ConferenciaCaixa previa = json.readValue(
+                cliente.post(
+                                "/api/v1/caixa/sessoes/" + sessao.id() + "/conferencia",
+                                json.writeValueAsString(new FecharSessaoCaixa(tudoEmDinheiro, null)),
+                                caixa.cabecalhos())
+                        .body(),
+                ConferenciaCaixa.class);
+        assertThat(previa.diferencaTotal()).isEqualByComparingTo("0");
+        assertThat(previa.divergente()).isTrue();
+        assertThat(previa.linhas())
+                .filteredOn(l -> !l.bate())
+                .extracting(ConferenciaCaixa.Linha::forma)
+                .containsExactlyInAnyOrder(FormaPagamento.DINHEIRO, FormaPagamento.CREDITO);
+        assertThat(sessaoAtual().status()).as("a prévia não fecha nada").isEqualTo(StatusSessaoCaixa.ABERTA);
+
+        assertThat(codigo(fecharCaixa(sessao.id(), tudoEmDinheiro, " ", UUID.randomUUID())))
+                .isEqualTo("JUSTIFICATIVA_OBRIGATORIA");
+    }
+
+    @Test
+    void caixaQueNaoBateAguardaOGerenteEBloqueiaOCaixa() {
+        SessaoCaixa sessao = caixaComVendaEmCreditoEDinheiro();
+
+        ConferenciaCaixa pendente = json.readValue(
+                fecharCaixa(sessao.id(), contagem("144.85", "0.00"), "Lancei o cartão como dinheiro", UUID.randomUUID())
+                        .body(),
+                ConferenciaCaixa.class);
+
+        assertThat(pendente.status()).isEqualTo(StatusSessaoCaixa.AGUARDANDO_APROVACAO);
+        assertThat(pendente.justificativa()).isEqualTo("Lancei o cartão como dinheiro");
+        SessaoCaixa atual = sessaoAtual();
+        assertThat(atual.status()).isEqualTo(StatusSessaoCaixa.AGUARDANDO_APROVACAO);
+        assertThat(atual.conferencia().justificativa()).isEqualTo("Lancei o cartão como dinheiro");
+        assertThat(codigo(cliente.post(
+                        "/api/v1/caixa/sessoes",
+                        json.writeValueAsString(new AbrirSessaoCaixa(BigDecimal.ZERO)),
+                        caixa.cabecalhos())))
+                .isEqualTo("CAIXA_AGUARDANDO_APROVACAO");
+        Comanda outra = comandaDe44e85(numeroLivre());
+        assertThat(codigo(cliente.post(
+                        "/api/v1/comandas/" + outra.id() + "/pagamentos",
+                        json.writeValueAsString(new RegistrarPagamento(FormaPagamento.PIX, new BigDecimal("1.00"))),
+                        caixa.cabecalhosCom(
+                                Cabecalhos.IDEMPOTENCY_KEY, UUID.randomUUID().toString()))))
+                .isEqualTo("CAIXA_FECHADO");
+    }
+
+    @Test
+    void gerenteCorrigeAContagemComParecerEAContagemDoOperadorFicaRegistrada() {
+        SessaoCaixa sessao = caixaComVendaEmCreditoEDinheiro();
+        fecharCaixa(sessao.id(), contagem("144.85", "0.00"), "Lancei o cartão como dinheiro", UUID.randomUUID());
+        AprovarFechamentoCaixa correcao = new AprovarFechamentoCaixa(
+                DecisaoFechamentoCaixa.CORRIGIDO,
+                "Conferi os comprovantes: R$ 30 foram no crédito",
+                contagem("114.85", "30.00"));
+
+        assertThat(codigo(aprovar(sessao.id(), correcao, caixa)))
+                .as("caixa não aprova")
+                .isEqualTo("SEM_PERMISSAO");
+        HttpResponse<String> resposta = aprovar(sessao.id(), correcao, caixa.withAutorizador(gerente.pin()));
+
+        assertThat(resposta.statusCode()).as(resposta.body()).isEqualTo(200);
+        ConferenciaCaixa corrigida = json.readValue(resposta.body(), ConferenciaCaixa.class);
+        assertThat(corrigida.status()).isEqualTo(StatusSessaoCaixa.FECHADA);
+        assertThat(corrigida.decisao()).isEqualTo(DecisaoFechamentoCaixa.CORRIGIDO);
+        assertThat(corrigida.parecer()).contains("comprovantes");
+        assertThat(corrigida.divergente()).isFalse();
+        assertThat(corrigida.linhas())
+                .filteredOn(l -> l.forma() == FormaPagamento.DINHEIRO)
+                .singleElement()
+                .satisfies(l -> {
+                    assertThat(l.contado()).isEqualByComparingTo("114.85");
+                    assertThat(l.contadoPeloOperador()).isEqualByComparingTo("144.85");
+                });
+        UUID aprovador = jdbc.sql(
+                        "SELECT autorizador_id FROM plataforma_auditoria WHERE acao = 'CORRIGIR_FECHAMENTO_CAIXA'"
+                                + " AND entidade_id = :id")
+                .param("id", sessao.id())
+                .query(UUID.class)
+                .single();
+        assertThat(aprovador).isEqualTo(gerente.id());
+        assertThat(abrirCaixa("50.00").status()).as("pode abrir de novo").isEqualTo(StatusSessaoCaixa.ABERTA);
+    }
+
+    @Test
+    void gerenteAprovaAContagemDoOperadorComJustificativa() {
+        SessaoCaixa sessao = caixaComVendaEmCreditoEDinheiro();
+        fecharCaixa(sessao.id(), contagem("110.00", "30.00"), "Faltaram R$ 4,85 no dinheiro", UUID.randomUUID());
+
+        ConferenciaCaixa aprovada = json.readValue(
+                aprovar(
+                                sessao.id(),
+                                new AprovarFechamentoCaixa(
+                                        DecisaoFechamentoCaixa.APROVADO,
+                                        "Troco dado a mais; conversei com o operador",
+                                        null),
+                                caixa.withAutorizador(gerente.pin()))
+                        .body(),
+                ConferenciaCaixa.class);
+
+        assertThat(aprovada.status()).isEqualTo(StatusSessaoCaixa.FECHADA);
+        assertThat(aprovada.decisao()).isEqualTo(DecisaoFechamentoCaixa.APROVADO);
+        assertThat(aprovada.diferencaTotal()).isEqualByComparingTo("-4.85");
+        assertThat(aprovada.justificativa()).isEqualTo("Faltaram R$ 4,85 no dinheiro");
     }
 
     @Test
@@ -349,6 +449,38 @@ class CaixaIT {
                 json.writeValueAsString(new MovimentoAvulso(new BigDecimal(valor), "teste")),
                 terminal.cabecalhosCom(
                         Cabecalhos.IDEMPOTENCY_KEY, UUID.randomUUID().toString()));
+    }
+
+    /** Caixa com fundo de R$ 100 e uma comanda de R$ 44,85 paga com R$ 30 no crédito e R$ 14,85 em dinheiro. */
+    private SessaoCaixa caixaComVendaEmCreditoEDinheiro() {
+        SessaoCaixa sessao = abrirCaixa("100.00");
+        Comanda comanda = comandaDe44e85(numeroLivre());
+        pagar(comanda.id(), FormaPagamento.CREDITO, "30.00");
+        pagar(comanda.id(), FormaPagamento.DINHEIRO, "14.85");
+        fechar(comanda.id(), UUID.randomUUID(), new FecharComanda(null, null));
+        Aguardar.ate("recebimentos no caixa", () -> sessaoAtual().comandasFechadas() == 1);
+        return sessao;
+    }
+
+    private static List<ValorPorForma> contagem(String dinheiro, String credito) {
+        return List.of(
+                new ValorPorForma(FormaPagamento.DINHEIRO, new BigDecimal(dinheiro)),
+                new ValorPorForma(FormaPagamento.CREDITO, new BigDecimal(credito)));
+    }
+
+    private HttpResponse<String> fecharCaixa(
+            UUID sessao, List<ValorPorForma> contado, String justificativa, UUID chave) {
+        return cliente.post(
+                "/api/v1/caixa/sessoes/" + sessao + "/fechamento",
+                json.writeValueAsString(new FecharSessaoCaixa(contado, justificativa)),
+                caixa.cabecalhosCom(Cabecalhos.IDEMPOTENCY_KEY, chave.toString()));
+    }
+
+    private HttpResponse<String> aprovar(UUID sessao, AprovarFechamentoCaixa decisao, TerminalDeTeste terminal) {
+        return cliente.post(
+                "/api/v1/caixa/sessoes/" + sessao + "/aprovacao",
+                json.writeValueAsString(decisao),
+                terminal.cabecalhos());
     }
 
     private long movimentosDaComanda(UUID comanda) {

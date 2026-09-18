@@ -5,7 +5,9 @@ import com.suxberger.erp.contrato.catalogo.Produto;
 import com.suxberger.erp.contrato.catalogo.TipoProduto;
 import com.suxberger.erp.contrato.erro.CodigoErro;
 import com.suxberger.erp.contrato.financeiro.ConferenciaCaixa;
+import com.suxberger.erp.contrato.financeiro.DecisaoFechamentoCaixa;
 import com.suxberger.erp.contrato.financeiro.SessaoCaixa;
+import com.suxberger.erp.contrato.financeiro.StatusSessaoCaixa;
 import com.suxberger.erp.contrato.financeiro.ValorPorForma;
 import com.suxberger.erp.contrato.vendas.Comanda;
 import com.suxberger.erp.contrato.vendas.ComandaResumo;
@@ -72,6 +74,8 @@ public class CaixaViewModel {
     private final StringProperty mensagem = new SimpleStringProperty("");
     private final BooleanProperty mensagemDeErro = new SimpleBooleanProperty();
     private final BooleanProperty ocupado = new SimpleBooleanProperty();
+    private final ObjectProperty<ConferenciaCaixa> divergencia = new SimpleObjectProperty<>();
+    private List<ValorPorForma> contagemPendente;
 
     public CaixaViewModel(
             ServicoDeCaixa servico,
@@ -207,12 +211,126 @@ public class CaixaViewModel {
                 this::falhou);
     }
 
-    /** Fecha o caixa com a contagem por forma e imprime o relatório de conferência. */
+    /**
+     * Fechamento do caixa, passo 1: confere a contagem sem fechar. Se bater em todas as formas, fecha e imprime o
+     * relatório. Se não bater, mostra a divergência ({@link #divergenciaProperty()}) e pede a justificativa.
+     */
     public void fecharCaixa(Map<FormaPagamento, String> contagem) {
         SessaoCaixa atual = sessaoCaixa.get();
-        if (atual == null) {
+        Optional<List<ValorPorForma>> contado = contado(contagem);
+        if (atual == null || contado.isEmpty()) {
             return;
         }
+        tarefas.executar(
+                () -> servico.conferirCaixa(atual.id(), contado.get()),
+                conferencia -> {
+                    if (conferencia.divergente()) {
+                        contagemPendente = contado.get();
+                        erro("O caixa não bateu em " + formasDivergentes(conferencia) + ". Explique o que aconteceu.");
+                        divergencia.set(conferencia);
+                    } else {
+                        concluirFechamento(atual, contado.get(), Optional.empty());
+                    }
+                },
+                this::falhou);
+    }
+
+    /** Passo 2, quando não bateu: fecha com a justificativa; o caixa passa a aguardar a aprovação do gerente. */
+    public void fecharComJustificativa(String justificativa) {
+        SessaoCaixa atual = sessaoCaixa.get();
+        if (atual == null || contagemPendente == null) {
+            return;
+        }
+        if (justificativa == null || justificativa.isBlank()) {
+            erro("Escreva o que aconteceu: a justificativa é obrigatória quando o caixa não bate.");
+            return;
+        }
+        divergencia.set(null);
+        concluirFechamento(atual, contagemPendente, Optional.of(justificativa.strip()));
+    }
+
+    /** O operador desistiu de fechar (vai recontar). */
+    public void cancelarFechamento() {
+        divergencia.set(null);
+        contagemPendente = null;
+    }
+
+    /**
+     * Decisão do gerente sobre o caixa que não bateu: aprovar com justificativa, ou corrigir a contagem com parecer.
+     * Pede o PIN do gerente se o operador logado não puder aprovar.
+     */
+    public void decidirFechamento(
+            DecisaoFechamentoCaixa decisao, String parecer, Map<FormaPagamento, String> contagemCorrigida) {
+        SessaoCaixa atual = sessaoCaixa.get();
+        if (atual == null || atual.status() != StatusSessaoCaixa.AGUARDANDO_APROVACAO) {
+            return;
+        }
+        if (parecer == null || parecer.isBlank()) {
+            erro(
+                    decisao == DecisaoFechamentoCaixa.APROVADO
+                            ? "Escreva a justificativa da aprovação."
+                            : "Escreva o parecer do que foi feito.");
+            return;
+        }
+        List<ValorPorForma> corrigido = List.of();
+        if (decisao == DecisaoFechamentoCaixa.CORRIGIDO) {
+            Optional<List<ValorPorForma>> contado = contado(contagemCorrigida);
+            if (contado.isEmpty()) {
+                return;
+            }
+            corrigido = contado.get();
+        }
+        Optional<Optional<String>> autorizador =
+                autorizar(Permissao.APROVAR_FECHAMENTO_CAIXA, "Aprovar o fechamento do caixa");
+        if (autorizador.isEmpty()) {
+            return;
+        }
+        List<ValorPorForma> contadoCorrigido = corrigido;
+        String operador = nomeDoOperador();
+        tarefas.executar(
+                () -> {
+                    ConferenciaCaixa decidida = servico.aprovarFechamento(
+                            atual.id(), decisao, parecer.strip(), contadoCorrigido, autorizador.get());
+                    imprimirSemFalhar(() -> saida.relatorioDeCaixa(decidida, operador));
+                    return decidida;
+                },
+                decidida -> {
+                    sessaoCaixa.set(null);
+                    sucesso(
+                            decisao == DecisaoFechamentoCaixa.APROVADO
+                                    ? "Fechamento aprovado pelo gerente. Caixa fechado."
+                                    : "Fechamento corrigido pelo gerente. Caixa fechado.");
+                },
+                this::falhou);
+    }
+
+    private void concluirFechamento(SessaoCaixa atual, List<ValorPorForma> contado, Optional<String> justificativa) {
+        UUID chave = novaChave.get();
+        String operador = nomeDoOperador();
+        tarefas.executar(
+                () -> {
+                    ConferenciaCaixa conferencia =
+                            resiliente.executar(() -> servico.fecharCaixa(atual.id(), contado, justificativa, chave));
+                    if (conferencia.status() == StatusSessaoCaixa.FECHADA) {
+                        imprimirSemFalhar(() -> saida.relatorioDeCaixa(conferencia, operador));
+                    }
+                    return conferencia;
+                },
+                conferencia -> {
+                    contagemPendente = null;
+                    comanda.set(null);
+                    if (conferencia.status() == StatusSessaoCaixa.FECHADA) {
+                        sessaoCaixa.set(null);
+                        sucesso("Caixa fechado. Todas as formas de pagamento bateram.");
+                    } else {
+                        erro("Fechamento registrado com a justificativa. Aguardando a aprovação de um gerente.");
+                        tarefas.executar(servico::sessaoAtual, s -> sessaoCaixa.set(s.orElse(null)), this::falhou);
+                    }
+                },
+                this::falhou);
+    }
+
+    private Optional<List<ValorPorForma>> contado(Map<FormaPagamento, String> contagem) {
         List<ValorPorForma> contado = new ArrayList<>();
         for (Map.Entry<FormaPagamento, String> entrada : contagem.entrySet()) {
             if (entrada.getValue() == null || entrada.getValue().isBlank()) {
@@ -220,25 +338,20 @@ public class CaixaViewModel {
             }
             Optional<BigDecimal> valor = valor(entrada.getValue());
             if (valor.isEmpty()) {
-                return;
+                return Optional.empty();
             }
             contado.add(new ValorPorForma(entrada.getKey(), valor.get()));
         }
-        UUID chave = novaChave.get();
-        String operador = nomeDoOperador();
-        tarefas.executar(
-                () -> {
-                    ConferenciaCaixa conferencia =
-                            resiliente.executar(() -> servico.fecharCaixa(atual.id(), contado, chave));
-                    imprimirSemFalhar(() -> saida.relatorioDeCaixa(conferencia, operador));
-                    return conferencia;
-                },
-                conferencia -> {
-                    sessaoCaixa.set(null);
-                    comanda.set(null);
-                    sucesso("Caixa fechado. Diferença total: " + Formatos.dinheiro(conferencia.diferencaTotal()) + ".");
-                },
-                this::falhou);
+        return Optional.of(contado);
+    }
+
+    private static String formasDivergentes(ConferenciaCaixa conferencia) {
+        return String.join(
+                ", ",
+                conferencia.linhas().stream()
+                        .filter(l -> !l.bate())
+                        .map(l -> com.suxberger.erp.terminal.impressao.Layouts.nomeDaForma(l.forma()))
+                        .toList());
     }
 
     // ---- comanda ----
@@ -315,8 +428,11 @@ public class CaixaViewModel {
 
     public void pagar(FormaPagamento forma) {
         Comanda atual = exigirComanda();
+        if (atual == null) {
+            return;
+        }
         Optional<BigDecimal> valor = valor(valorPagamento.get());
-        if (atual == null || valor.isEmpty()) {
+        if (valor.isEmpty()) {
             return;
         }
         UUID chave = novaChave.get();
@@ -331,8 +447,11 @@ public class CaixaViewModel {
     }
 
     public void aplicarDesconto(String valorTexto, String motivo) {
+        if (exigirComanda() == null) {
+            return;
+        }
         Optional<BigDecimal> valor = valor(valorTexto);
-        if (exigirComanda() == null || valor.isEmpty()) {
+        if (valor.isEmpty()) {
             return;
         }
         autorizar(Permissao.DAR_DESCONTO, "Desconto")
@@ -494,7 +613,12 @@ public class CaixaViewModel {
 
     /** Nenhuma operação de caixa antes de abrir o caixa com o fundo de troco. */
     private boolean caixaAberto() {
-        if (sessaoCaixa.get() == null) {
+        SessaoCaixa atual = sessaoCaixa.get();
+        if (atual != null && atual.status() == StatusSessaoCaixa.AGUARDANDO_APROVACAO) {
+            erro("O fechamento deste caixa aguarda a aprovação de um gerente.");
+            return false;
+        }
+        if (atual == null) {
             erro("Abra o caixa e confirme o fundo de troco antes de operar.");
             return false;
         }
@@ -601,5 +725,10 @@ public class CaixaViewModel {
 
     public BooleanProperty ocupadoProperty() {
         return ocupado;
+    }
+
+    /** Conferência que não bateu, esperando a justificativa do operador; {@code null} quando não há. */
+    public ObjectProperty<ConferenciaCaixa> divergenciaProperty() {
+        return divergencia;
     }
 }

@@ -2,6 +2,7 @@ package com.suxberger.erp.terminal.telas.caixa;
 
 import com.suxberger.erp.contrato.catalogo.Produto;
 import com.suxberger.erp.contrato.financeiro.ConferenciaCaixa;
+import com.suxberger.erp.contrato.financeiro.DecisaoFechamentoCaixa;
 import com.suxberger.erp.contrato.financeiro.SessaoCaixa;
 import com.suxberger.erp.contrato.financeiro.ValorPorForma;
 import com.suxberger.erp.contrato.vendas.Comanda;
@@ -27,7 +28,18 @@ public interface ServicoDeCaixa {
 
     SessaoCaixa suprimento(UUID sessao, BigDecimal valor, String motivo, UUID chave);
 
-    ConferenciaCaixa fecharCaixa(UUID sessao, List<ValorPorForma> contado, UUID chave);
+    /** Confere a contagem sem fechar nada. */
+    ConferenciaCaixa conferirCaixa(UUID sessao, List<ValorPorForma> contado);
+
+    /** Fecha; se não bater, a justificativa é obrigatória e o fechamento aguarda a aprovação de um gerente. */
+    ConferenciaCaixa fecharCaixa(UUID sessao, List<ValorPorForma> contado, Optional<String> justificativa, UUID chave);
+
+    ConferenciaCaixa aprovarFechamento(
+            UUID sessao,
+            DecisaoFechamentoCaixa decisao,
+            String parecer,
+            List<ValorPorForma> contadoCorrigido,
+            Optional<String> autorizador);
 
     List<ComandaResumo> abertas();
 

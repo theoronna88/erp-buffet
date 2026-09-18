@@ -8,4 +8,9 @@ import org.springframework.data.jpa.repository.JpaRepository;
 interface SessaoDeCaixaRepository extends JpaRepository<SessaoDeCaixa, UUID> {
 
     Optional<SessaoDeCaixa> findByTerminalIdAndStatus(UUID terminalId, StatusSessaoCaixa status);
+
+    Optional<SessaoDeCaixa> findFirstByTerminalIdAndStatusIn(
+            UUID terminalId, java.util.Collection<StatusSessaoCaixa> status);
+
+    java.util.List<SessaoDeCaixa> findByStatusOrderByFechadaEmAsc(StatusSessaoCaixa status);
 }

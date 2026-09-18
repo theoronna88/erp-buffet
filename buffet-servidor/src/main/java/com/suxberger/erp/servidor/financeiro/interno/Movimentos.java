@@ -69,17 +69,4 @@ class Movimentos {
                          WHERE sessao_id = :sessao AND tipo = 'VENDA'
                         """).param("sessao", sessao).query(Integer.class).single();
     }
-
-    void gravarConferencia(UUID sessao, FormaPagamento forma, BigDecimal esperado, BigDecimal contado) {
-        jdbc.sql("""
-                        INSERT INTO financeiro_conferencia_caixa (sessao_id, forma, esperado, contado, diferenca)
-                        VALUES (:sessao, :forma, :esperado, :contado, :diferenca)
-                        """)
-                .param("sessao", sessao)
-                .param("forma", forma.name())
-                .param("esperado", esperado)
-                .param("contado", contado)
-                .param("diferenca", contado.subtract(esperado))
-                .update();
-    }
 }

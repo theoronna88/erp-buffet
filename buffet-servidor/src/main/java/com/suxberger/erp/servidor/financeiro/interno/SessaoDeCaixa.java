@@ -61,6 +61,24 @@ class SessaoDeCaixa extends EntidadeBase {
         fechadaPorOperadorId = operador;
     }
 
+    /** O caixa não bateu: fica esperando o gerente. Nenhuma venda entra (não está mais aberta). */
+    void aguardarAprovacao(UUID operador, Instant quando) {
+        status = StatusSessaoCaixa.AGUARDANDO_APROVACAO;
+        fechadaEm = quando;
+        fechadaPorOperadorId = operador;
+    }
+
+    void exigirAguardandoAprovacao() {
+        if (status != StatusSessaoCaixa.AGUARDANDO_APROVACAO) {
+            throw new ErroNegocioException(
+                    CodigoErro.REQUISICAO_INVALIDA, "Este fechamento de caixa não está aguardando aprovação.");
+        }
+    }
+
+    void concluirAprovacao() {
+        status = StatusSessaoCaixa.FECHADA;
+    }
+
     UUID getTerminalId() {
         return terminalId;
     }

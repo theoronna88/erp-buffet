@@ -1,7 +1,10 @@
 package com.suxberger.erp.terminal.telas.caixa;
 
 import com.suxberger.erp.contrato.catalogo.Produto;
+import com.suxberger.erp.contrato.financeiro.ConferenciaCaixa;
+import com.suxberger.erp.contrato.financeiro.DecisaoFechamentoCaixa;
 import com.suxberger.erp.contrato.financeiro.SessaoCaixa;
+import com.suxberger.erp.contrato.financeiro.StatusSessaoCaixa;
 import com.suxberger.erp.contrato.vendas.Comanda;
 import com.suxberger.erp.contrato.vendas.ComandaResumo;
 import com.suxberger.erp.contrato.vendas.FormaPagamento;
@@ -16,6 +19,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.function.Function;
 import javafx.application.Platform;
 import javafx.beans.binding.Bindings;
@@ -74,8 +78,19 @@ public class TelaCaixa implements Tela {
         operacao.setLeft(lateral());
         operacao.setCenter(centro());
         operacao.setRight(pagamento());
-        operacao.disableProperty().bind(modelo.sessaoCaixaProperty().isNull());
-        raiz.setCenter(new StackPane(operacao, painelDeAbertura()));
+        operacao.disableProperty()
+                .bind(Bindings.createBooleanBinding(
+                        () -> modelo.sessaoCaixaProperty().get() == null
+                                || modelo.sessaoCaixaProperty().get().status() != StatusSessaoCaixa.ABERTA,
+                        modelo.sessaoCaixaProperty()));
+        raiz.setCenter(new StackPane(operacao, painelDeAbertura(), painelDeAprovacao()));
+        // O caixa não bateu: o operador justifica (ou reconta).
+        modelo.divergenciaProperty().addListener((obs, antes, conferencia) -> {
+            if (conferencia != null) {
+                Platform.runLater(() -> Dialogos.pedirJustificativaDeDivergencia(conferencia)
+                        .ifPresentOrElse(modelo::fecharComJustificativa, modelo::cancelarFechamento));
+            }
+        });
         raiz.setBottom(mensagem());
         raiz.sceneProperty().addListener((obs, antes, agora) -> {
             if (antes != null) {
@@ -200,6 +215,78 @@ public class TelaCaixa implements Tela {
                 Platform.runLater(campoComanda::requestFocus);
             }
         });
+        return painel;
+    }
+
+    // ---- fechamento que não bateu ----
+
+    /** Enquanto o fechamento aguarda o gerente: o que foi contado, a justificativa e a decisão (com o PIN dele). */
+    private Node painelDeAprovacao() {
+        Label titulo = new Label("Fechamento aguardando aprovação do gerente");
+        titulo.getStyleClass().add("titulo-tela");
+        VBox quadro = new VBox();
+        Label justificativa = new Label();
+        justificativa.setWrapText(true);
+        javafx.scene.control.TextArea parecer = new javafx.scene.control.TextArea();
+        parecer.setPromptText("Justificativa (para aprovar) ou parecer do que foi feito (para corrigir). Obrigatório.");
+        parecer.setPrefRowCount(3);
+        parecer.setWrapText(true);
+
+        Button aprovar = new Button("Aprovar fechamento");
+        aprovar.getStyleClass().add("accent");
+        aprovar.setOnAction(
+                e -> modelo.decidirFechamento(DecisaoFechamentoCaixa.APROVADO, parecer.getText(), Map.of()));
+        Button corrigir = new Button("Não aprovar e corrigir contagem…");
+        corrigir.getStyleClass().add("danger");
+        corrigir.setOnAction(e -> {
+            ConferenciaCaixa pendente = modelo.sessaoCaixaProperty().get().conferencia();
+            Map<FormaPagamento, String> iniciais = new java.util.EnumMap<>(FormaPagamento.class);
+            pendente.linhas().forEach(l -> iniciais.put(l.forma(), Formatos.valorEditavel(l.contado())));
+            Dialogos.pedirContagem(
+                            "Corrigir contagem",
+                            "Informe a contagem correta de cada forma. A contagem do operador fica registrada.",
+                            Arrays.asList(FormaPagamento.values()),
+                            iniciais)
+                    .ifPresent(contagem ->
+                            modelo.decidirFechamento(DecisaoFechamentoCaixa.CORRIGIDO, parecer.getText(), contagem));
+        });
+
+        modelo.sessaoCaixaProperty().addListener((obs, antes, sessao) -> {
+            quadro.getChildren().clear();
+            parecer.clear();
+            if (sessao != null && sessao.conferencia() != null) {
+                quadro.getChildren().add(Dialogos.quadroDaConferencia(sessao.conferencia()));
+                justificativa.setText("Operador: "
+                        + Optional.ofNullable(sessao.conferencia().justificativa())
+                                .orElse(""));
+            }
+        });
+
+        Label mensagem = new Label();
+        mensagem.textProperty().bind(modelo.mensagemProperty());
+        mensagem.setWrapText(true);
+        mensagem.getStyleClass().add("mensagem-erro");
+
+        VBox formulario = new VBox(
+                12,
+                titulo,
+                new Label("O caixa não bateu. Um gerente precisa aprovar, ou corrigir a contagem, com a senha dele."),
+                quadro,
+                justificativa,
+                parecer,
+                new HBox(8, aprovar, corrigir),
+                mensagem);
+        formulario.setMaxWidth(640);
+        formulario.setMaxHeight(Region.USE_PREF_SIZE);
+        formulario.getStyleClass().addAll("formulario", "painel-abertura");
+        StackPane painel = new StackPane(formulario);
+        painel.getStyleClass().add("fundo-abertura");
+        painel.visibleProperty()
+                .bind(Bindings.createBooleanBinding(
+                        () -> modelo.sessaoCaixaProperty().get() != null
+                                && modelo.sessaoCaixaProperty().get().status()
+                                        == StatusSessaoCaixa.AGUARDANDO_APROVACAO,
+                        modelo.sessaoCaixaProperty()));
         return painel;
     }
 

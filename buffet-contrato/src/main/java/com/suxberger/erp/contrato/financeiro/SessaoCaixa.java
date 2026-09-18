@@ -5,6 +5,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
+/** @param conferencia só quando o fechamento aguarda aprovação: o que foi contado e a justificativa */
 public record SessaoCaixa(
         UUID id,
         UUID terminalId,
@@ -15,4 +16,5 @@ public record SessaoCaixa(
         BigDecimal fundoTroco,
         int comandasFechadas,
         BigDecimal totalVendas,
-        List<ResumoPorForma> resumo) {}
+        List<ResumoPorForma> resumo,
+        ConferenciaCaixa conferencia) {}

@@ -101,14 +101,31 @@ public final class Layouts {
                 .separador();
         for (ConferenciaCaixa.Linha linha : conferencia.linhas()) {
             documento
-                    .negrito(nomeDaForma(linha.forma()))
+                    .negrito(nomeDaForma(linha.forma()) + (linha.bate() ? "" : "  (NÃO BATEU)"))
                     .colunas("  Esperado", Formatos.dinheiro(linha.esperado()))
                     .colunas("  Contado", Formatos.dinheiro(linha.contado()))
                     .colunas("  Diferença", Formatos.dinheiro(linha.diferenca()));
+            if (linha.contadoPeloOperador() != null
+                    && linha.contadoPeloOperador().compareTo(linha.contado()) != 0) {
+                documento.colunas("  Contado pelo operador", Formatos.dinheiro(linha.contadoPeloOperador()));
+            }
+        }
+        documento.separador().colunasNegrito("DIFERENÇA TOTAL", Formatos.dinheiro(conferencia.diferencaTotal()));
+        if (conferencia.justificativa() != null) {
+            documento.linhaEmBranco().negrito("Justificativa do operador:").texto(conferencia.justificativa());
+        }
+        if (conferencia.decisao() != null) {
+            documento
+                    .linhaEmBranco()
+                    .negrito(
+                            switch (conferencia.decisao()) {
+                                case APROVADO -> "APROVADO PELO GERENTE:";
+                                case CORRIGIDO -> "CORRIGIDO PELO GERENTE:";
+                            })
+                    .texto(conferencia.parecer());
         }
         return documento
                 .separador()
-                .colunasNegrito("DIFERENÇA TOTAL", Formatos.dinheiro(conferencia.diferencaTotal()))
                 .texto("Operador: " + operador)
                 .destaque(NAO_FISCAL)
                 .corte()

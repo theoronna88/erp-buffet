@@ -62,6 +62,7 @@ class LayoutsTest {
     void relatorioDeCaixaMostraEsperadoContadoEDiferenca() {
         var conferencia = new com.suxberger.erp.contrato.financeiro.ConferenciaCaixa(
                 java.util.UUID.randomUUID(),
+                com.suxberger.erp.contrato.financeiro.StatusSessaoCaixa.FECHADA,
                 java.time.Instant.now(),
                 java.time.Instant.now(),
                 new java.math.BigDecimal("100.00"),
@@ -70,8 +71,13 @@ class LayoutsTest {
                         com.suxberger.erp.contrato.vendas.FormaPagamento.DINHEIRO,
                         new java.math.BigDecimal("144.85"),
                         new java.math.BigDecimal("140.00"),
-                        new java.math.BigDecimal("-4.85"))),
-                new java.math.BigDecimal("-4.85"));
+                        new java.math.BigDecimal("-4.85"),
+                        new java.math.BigDecimal("150.00"))),
+                true,
+                new java.math.BigDecimal("-4.85"),
+                "Troco dado a mais",
+                com.suxberger.erp.contrato.financeiro.DecisaoFechamentoCaixa.CORRIGIDO,
+                "Recontei a gaveta");
 
         String texto = RenderizadorTexto.renderizar(Layouts.relatorioDeCaixa(conferencia, "Carla", "Caixa"), 48);
 
@@ -80,6 +86,11 @@ class LayoutsTest {
                 .contains("Dinheiro")
                 .contains("R$ 144,85")
                 .contains("R$ 140,00")
-                .contains("DIFERENÇA TOTAL");
+                .contains("DIFERENÇA TOTAL")
+                .contains("NÃO BATEU")
+                .contains("Contado pelo operador")
+                .contains("Troco dado a mais")
+                .contains("CORRIGIDO PELO GERENTE")
+                .contains("Recontei a gaveta");
     }
 }

@@ -19,5 +19,7 @@ public enum Permissao {
     GERENCIAR_OPERADORES,
     GERENCIAR_PAPEIS,
     CONFIGURAR_TERMINAIS,
-    TESTAR_HARDWARE
+    TESTAR_HARDWARE,
+    /** Aprovar (ou corrigir) o fechamento de um caixa que não bateu. */
+    APROVAR_FECHAMENTO_CAIXA
 }

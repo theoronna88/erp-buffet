@@ -4,7 +4,9 @@ import com.suxberger.erp.contrato.api.Cabecalhos;
 import com.suxberger.erp.contrato.catalogo.Produto;
 import com.suxberger.erp.contrato.erro.CodigoErro;
 import com.suxberger.erp.contrato.financeiro.AbrirSessaoCaixa;
+import com.suxberger.erp.contrato.financeiro.AprovarFechamentoCaixa;
 import com.suxberger.erp.contrato.financeiro.ConferenciaCaixa;
+import com.suxberger.erp.contrato.financeiro.DecisaoFechamentoCaixa;
 import com.suxberger.erp.contrato.financeiro.FecharSessaoCaixa;
 import com.suxberger.erp.contrato.financeiro.MovimentoAvulso;
 import com.suxberger.erp.contrato.financeiro.SessaoCaixa;
@@ -72,12 +74,36 @@ public class ServicoDeCaixaHttp implements ServicoDeCaixa {
     }
 
     @Override
-    public ConferenciaCaixa fecharCaixa(UUID sessao, List<ValorPorForma> contado, UUID chave) {
+    public ConferenciaCaixa conferirCaixa(UUID sessao, List<ValorPorForma> contado) {
+        return api.post(
+                "/api/v1/caixa/sessoes/" + sessao + "/conferencia",
+                new FecharSessaoCaixa(contado, null),
+                ConferenciaCaixa.class);
+    }
+
+    @Override
+    public ConferenciaCaixa fecharCaixa(
+            UUID sessao, List<ValorPorForma> contado, Optional<String> justificativa, UUID chave) {
         return api.post(
                 "/api/v1/caixa/sessoes/" + sessao + "/fechamento",
-                new FecharSessaoCaixa(contado),
+                new FecharSessaoCaixa(contado, justificativa.orElse(null)),
                 ConferenciaCaixa.class,
                 chave);
+    }
+
+    @Override
+    public ConferenciaCaixa aprovarFechamento(
+            UUID sessao,
+            DecisaoFechamentoCaixa decisao,
+            String parecer,
+            List<ValorPorForma> contadoCorrigido,
+            Optional<String> autorizador) {
+        return api.post(
+                "/api/v1/caixa/sessoes/" + sessao + "/aprovacao",
+                new AprovarFechamentoCaixa(decisao, parecer, contadoCorrigido),
+                ConferenciaCaixa.class,
+                Optional.empty(),
+                comAutorizador(autorizador));
     }
 
     @Override

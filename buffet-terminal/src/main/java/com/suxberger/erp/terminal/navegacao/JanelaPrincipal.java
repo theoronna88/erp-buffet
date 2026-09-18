@@ -29,6 +29,7 @@ public class JanelaPrincipal {
     private final Label nomeTerminal = new Label();
     private final Label operador = new Label();
     private final Label estadoConexao = new Label();
+    private final Button aviso = new Button();
     private final Button menu = new Button("Menu");
     private final Button trocar = new Button("Trocar operador");
     private final Button sair = new Button("Sair");
@@ -47,7 +48,11 @@ public class JanelaPrincipal {
             botao.setVisible(false);
             botao.managedProperty().bind(botao.visibleProperty());
         }
-        HBox barra = new HBox(titulo, nomeTerminal, espaco, operador, menu, trocar, sair, estadoConexao);
+        aviso.getStyleClass().add("aviso-gerencial");
+        aviso.setVisible(false);
+        aviso.managedProperty().bind(aviso.visibleProperty());
+        aviso.setOnAction(e -> aviso.setVisible(false));
+        HBox barra = new HBox(titulo, nomeTerminal, espaco, aviso, operador, menu, trocar, sair, estadoConexao);
         barra.setAlignment(Pos.CENTER_LEFT);
         barra.getStyleClass().add("barra-superior");
         moldura.setTop(barra);
@@ -79,6 +84,12 @@ public class JanelaPrincipal {
         menu.setVisible(logado);
         trocar.setVisible(logado);
         sair.setVisible(logado);
+    }
+
+    /** Aviso na barra superior (ex.: caixa aguardando aprovação); some ao ser clicado. */
+    public void mostrarAviso(String texto) {
+        aviso.setText("⚠ " + texto);
+        aviso.setVisible(true);
     }
 
     public void mostrar(Node tela) {

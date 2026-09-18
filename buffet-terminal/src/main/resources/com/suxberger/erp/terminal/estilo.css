@@ -236,3 +236,9 @@
     -fx-background-radius: 12;
     -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.3), 16, 0, 0, 4);
 }
+
+.aviso-gerencial {
+    -fx-background-color: -color-warning-muted;
+    -fx-text-fill: -color-warning-fg;
+    -fx-font-weight: bold;
+}

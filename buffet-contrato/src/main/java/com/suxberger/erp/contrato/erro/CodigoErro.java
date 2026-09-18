@@ -52,7 +52,10 @@ public enum CodigoErro {
     // Financeiro
     CAIXA_FECHADO(422),
     CAIXA_JA_ABERTO(409),
-    SALDO_INSUFICIENTE(422);
+    SALDO_INSUFICIENTE(422),
+    /** O caixa não bateu em alguma forma de pagamento: é preciso justificar. */
+    JUSTIFICATIVA_OBRIGATORIA(422),
+    CAIXA_AGUARDANDO_APROVACAO(409);
 
     private final int statusHttp;
 

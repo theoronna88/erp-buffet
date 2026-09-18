@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.suxberger.erp.contrato.acesso.Permissao;
 import com.suxberger.erp.contrato.catalogo.Produto;
 import com.suxberger.erp.contrato.financeiro.ConferenciaCaixa;
+import com.suxberger.erp.contrato.financeiro.DecisaoFechamentoCaixa;
 import com.suxberger.erp.contrato.financeiro.SessaoCaixa;
 import com.suxberger.erp.contrato.financeiro.StatusSessaoCaixa;
 import com.suxberger.erp.contrato.financeiro.ValorPorForma;
@@ -71,10 +72,60 @@ class CaixaViewModelTest {
             return sessao;
         }
 
+        /** Esperado: R$ 100,00 em dinheiro. Qualquer outro valor contado não bate. */
+        ConferenciaCaixa conferencia(
+                UUID s, List<ValorPorForma> contado, StatusSessaoCaixa status, String justificativa) {
+            BigDecimal emDinheiro = contado.stream()
+                    .filter(v -> v.forma() == FormaPagamento.DINHEIRO)
+                    .map(ValorPorForma::valor)
+                    .findFirst()
+                    .orElse(BigDecimal.ZERO);
+            BigDecimal diferenca = emDinheiro.subtract(new BigDecimal("100.00"));
+            return new ConferenciaCaixa(
+                    s,
+                    status,
+                    Instant.now(),
+                    Instant.now(),
+                    new BigDecimal("100.00"),
+                    1,
+                    List.of(new ConferenciaCaixa.Linha(
+                            FormaPagamento.DINHEIRO, new BigDecimal("100.00"), emDinheiro, diferenca, emDinheiro)),
+                    diferenca.signum() != 0,
+                    diferenca,
+                    justificativa,
+                    null,
+                    null);
+        }
+
         @Override
-        public ConferenciaCaixa fecharCaixa(UUID s, List<ValorPorForma> contado, UUID chave) {
-            chamadas.add("fechar caixa " + contado);
-            return new ConferenciaCaixa(s, Instant.now(), Instant.now(), BigDecimal.TEN, 1, List.of(), BigDecimal.ZERO);
+        public ConferenciaCaixa conferirCaixa(UUID s, List<ValorPorForma> contado) {
+            chamadas.add("conferir caixa");
+            return conferencia(s, contado, StatusSessaoCaixa.ABERTA, null);
+        }
+
+        @Override
+        public ConferenciaCaixa fecharCaixa(
+                UUID s, List<ValorPorForma> contado, Optional<String> justificativa, UUID chave) {
+            chamadas.add("fechar caixa " + contado + " " + justificativa.orElse("-"));
+            ConferenciaCaixa conferencia =
+                    conferencia(s, contado, StatusSessaoCaixa.ABERTA, justificativa.orElse(null));
+            StatusSessaoCaixa status =
+                    conferencia.divergente() ? StatusSessaoCaixa.AGUARDANDO_APROVACAO : StatusSessaoCaixa.FECHADA;
+            sessao = status == StatusSessaoCaixa.FECHADA ? null : pendente(sessao, conferencia);
+            return conferencia(s, contado, status, justificativa.orElse(null));
+        }
+
+        @Override
+        public ConferenciaCaixa aprovarFechamento(
+                UUID s,
+                DecisaoFechamentoCaixa decisao,
+                String parecer,
+                List<ValorPorForma> contadoCorrigido,
+                Optional<String> autorizador) {
+            chamadas.add("decidir " + decisao + " " + parecer + " " + contadoCorrigido);
+            ultimoAutorizador = autorizador;
+            sessao = null;
+            return conferencia(s, contadoCorrigido, StatusSessaoCaixa.FECHADA, "-");
         }
 
         @Override
@@ -408,18 +459,107 @@ class CaixaViewModelTest {
     }
 
     @Test
-    void fecharCaixaEnviaAContagemEImprimeORelatorio() {
-        servico.sessao = sessao(new BigDecimal("100.00"));
-        modelo.carregar();
-        Map<FormaPagamento, String> contagem = new EnumMap<>(FormaPagamento.class);
-        contagem.put(FormaPagamento.DINHEIRO, "140,00");
-        contagem.put(FormaPagamento.PIX, "");
+    void caixaQueBateFechaDiretoEImprimeORelatorio() {
+        modelo.fecharCaixa(contagem("100,00"));
 
-        modelo.fecharCaixa(contagem);
-
-        assertThat(servico.chamadas).anyMatch(c -> c.startsWith("fechar caixa") && c.contains("140.00"));
+        assertThat(servico.chamadas).first().isEqualTo("conferir caixa");
+        assertThat(servico.chamadas)
+                .last()
+                .asString()
+                .startsWith("fechar caixa")
+                .endsWith(" -");
         assertThat(saida.saidas).containsExactly("relatorio Carla");
         assertThat(modelo.sessaoCaixaProperty().get()).isNull();
+        assertThat(modelo.divergenciaProperty().get()).isNull();
+    }
+
+    @Test
+    void caixaQueNaoBateMostraADivergenciaEExigeJustificativa() {
+        modelo.fecharCaixa(contagem("140,00"));
+
+        assertThat(servico.chamadas).containsExactly("conferir caixa");
+        assertThat(modelo.divergenciaProperty().get()).isNotNull();
+        assertThat(modelo.mensagemProperty().get()).contains("não bateu em Dinheiro");
+
+        modelo.fecharComJustificativa("  ");
+        assertThat(servico.chamadas).containsExactly("conferir caixa");
+
+        modelo.fecharComJustificativa("Troco dado a mais");
+        assertThat(servico.chamadas).last().asString().contains("Troco dado a mais");
+        assertThat(modelo.sessaoCaixaProperty().get().status()).isEqualTo(StatusSessaoCaixa.AGUARDANDO_APROVACAO);
+        assertThat(saida.saidas).as("relatório só depois da decisão do gerente").isEmpty();
+    }
+
+    @Test
+    void aguardandoAprovacaoNadaEhLiberado() {
+        modelo.fecharCaixa(contagem("140,00"));
+        modelo.fecharComJustificativa("Troco dado a mais");
+        servico.chamadas.clear();
+
+        lerComanda42();
+        modelo.pagar(FormaPagamento.PIX);
+
+        assertThat(servico.chamadas).isEmpty();
+        assertThat(modelo.mensagemProperty().get()).contains("aguarda a aprovação");
+    }
+
+    @Test
+    void gerenteAprovaComJustificativaEOSeuPin() {
+        modelo.fecharCaixa(contagem("140,00"));
+        modelo.fecharComJustificativa("Troco dado a mais");
+
+        modelo.decidirFechamento(DecisaoFechamentoCaixa.APROVADO, "", Map.of());
+        assertThat(modelo.mensagemProperty().get()).contains("justificativa da aprovação");
+
+        modelo.decidirFechamento(DecisaoFechamentoCaixa.APROVADO, "Conferido com o operador", Map.of());
+
+        assertThat(pinsPedidos).containsExactly("Aprovar o fechamento do caixa");
+        assertThat(servico.ultimoAutorizador).contains("9999");
+        assertThat(servico.chamadas).last().asString().startsWith("decidir APROVADO Conferido com o operador");
+        assertThat(saida.saidas).containsExactly("relatorio Carla");
+        assertThat(modelo.sessaoCaixaProperty().get()).isNull();
+    }
+
+    @Test
+    void gerenteCorrigeAContagemComParecer() {
+        modelo.fecharCaixa(contagem("140,00"));
+        modelo.fecharComJustificativa("Não sei");
+
+        modelo.decidirFechamento(DecisaoFechamentoCaixa.CORRIGIDO, "R$ 40 eram do cartão", contagem("100,00"));
+
+        assertThat(servico.chamadas).last().asString().contains("CORRIGIDO").contains("valor=100.00");
+    }
+
+    @Test
+    void recontarCancelaOFechamento() {
+        modelo.fecharCaixa(contagem("140,00"));
+
+        modelo.cancelarFechamento();
+
+        assertThat(modelo.divergenciaProperty().get()).isNull();
+        assertThat(modelo.sessaoCaixaProperty().get().status()).isEqualTo(StatusSessaoCaixa.ABERTA);
+    }
+
+    private static Map<FormaPagamento, String> contagem(String dinheiro) {
+        Map<FormaPagamento, String> contagem = new EnumMap<>(FormaPagamento.class);
+        contagem.put(FormaPagamento.DINHEIRO, dinheiro);
+        contagem.put(FormaPagamento.PIX, "");
+        return contagem;
+    }
+
+    static SessaoCaixa pendente(SessaoCaixa sessao, ConferenciaCaixa conferencia) {
+        return new SessaoCaixa(
+                sessao.id(),
+                sessao.terminalId(),
+                sessao.operadorId(),
+                StatusSessaoCaixa.AGUARDANDO_APROVACAO,
+                sessao.abertaEm(),
+                Instant.now(),
+                sessao.fundoTroco(),
+                0,
+                BigDecimal.ZERO,
+                List.of(),
+                conferencia);
     }
 
     @Test
@@ -461,7 +601,8 @@ class CaixaViewModelTest {
                 fundo,
                 0,
                 BigDecimal.ZERO,
-                List.of());
+                List.of(),
+                null);
     }
 
     static Comanda comanda(List<Pagamento> pagamentos, BigDecimal desconto, StatusComanda status) {

@@ -11,5 +11,7 @@ public enum TipoMensagem {
     CATALOGO_ALTERADO,
     SESSAO_ENCERRADA,
     CONFIG_TERMINAL_ALTERADA,
-    TESTE_HARDWARE_SOLICITADO
+    TESTE_HARDWARE_SOLICITADO,
+    /** Um caixa não bateu e espera a aprovação de um gerente. */
+    CAIXA_AGUARDANDO_APROVACAO
 }

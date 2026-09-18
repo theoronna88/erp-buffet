@@ -201,6 +201,15 @@ class Composicao {
         janela.conectadoProperty().bind(monitor.estadoProperty().isEqualTo(EstadoConexao.CONECTADO));
         janela.mostrarCamada(JanelaPrincipal.CAMADA_RECONEXAO, reconexao);
 
+        // Caixa que não bateu: quem pode aprovar é avisado em qualquer terminal.
+        notificacoes.assinar(TipoMensagem.CAIXA_AGUARDANDO_APROVACAO, mensagem -> {
+            if (sessao.tem(com.suxberger.erp.contrato.acesso.Permissao.APROVAR_FECHAMENTO_CAIXA)) {
+                var dados = notificacoes.dados(mensagem, com.suxberger.erp.contrato.ws.CaixaAguardandoAprovacao.class);
+                janela.mostrarAviso("Um caixa não bateu (diferença "
+                        + com.suxberger.erp.terminal.ui.Formatos.dinheiro(dados.diferencaTotal())
+                        + ") e aguarda a sua aprovação no terminal do caixa.");
+            }
+        });
         notificacoes.assinar(TipoMensagem.SESSAO_ENCERRADA, mensagem -> {
             SessaoEncerrada dados = notificacoes.dados(mensagem, SessaoEncerrada.class);
             if (sessao.atual()
