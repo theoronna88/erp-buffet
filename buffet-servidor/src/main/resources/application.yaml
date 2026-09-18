@@ -39,3 +39,6 @@ buffet:
     validade-sessao: PT60M
     tentativas-pin: 5
     bloqueio-login: PT60S
+  impressao:
+    # SIMULADA: os terminais gravam as impressões em arquivos (até a integração das impressoras reais).
+    modo: SIMULADA

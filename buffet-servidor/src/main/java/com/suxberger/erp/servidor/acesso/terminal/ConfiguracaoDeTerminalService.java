@@ -5,6 +5,7 @@ import com.suxberger.erp.contrato.acesso.ConfiguracaoDoTerminal;
 import com.suxberger.erp.contrato.erro.CodigoErro;
 import com.suxberger.erp.contrato.hardware.ConfiguracaoHardware;
 import com.suxberger.erp.contrato.hardware.HardwareDetectado;
+import com.suxberger.erp.contrato.hardware.ModoImpressao;
 import com.suxberger.erp.contrato.hardware.TipoBalanca;
 import com.suxberger.erp.contrato.hardware.TipoImpressora;
 import com.suxberger.erp.servidor.acesso.impressora.Impressora;
@@ -17,6 +18,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -32,12 +34,17 @@ public class ConfiguracaoDeTerminalService {
     private final TerminalService terminais;
     private final ImpressoraService impressoras;
     private final ApplicationEventPublisher eventos;
+    private final ModoImpressao modoImpressao;
 
     ConfiguracaoDeTerminalService(
-            TerminalService terminais, ImpressoraService impressoras, ApplicationEventPublisher eventos) {
+            TerminalService terminais,
+            ImpressoraService impressoras,
+            ApplicationEventPublisher eventos,
+            @Value("${buffet.impressao.modo:SIMULADA}") ModoImpressao modoImpressao) {
         this.terminais = terminais;
         this.impressoras = impressoras;
         this.eventos = eventos;
+        this.modoImpressao = modoImpressao;
     }
 
     /** O que o próprio terminal precisa: configuração e as impressoras que ela referencia, já resolvidas. */
@@ -50,7 +57,12 @@ public class ConfiguracaoDeTerminalService {
                         .map(Impressora::paraDto)
                         .toList();
         return new ConfiguracaoDoTerminal(
-                terminal.getId(), terminal.getNome(), terminal.getTelaInicial(), configuracao, referenciadas);
+                terminal.getId(),
+                terminal.getNome(),
+                terminal.getTelaInicial(),
+                configuracao,
+                referenciadas,
+                modoImpressao);
     }
 
     public void informarHardwareDetectado(UUID terminalId, HardwareDetectado detectado) {

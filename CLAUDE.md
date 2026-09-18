@@ -35,6 +35,9 @@ curl localhost:8080/actuator/health
 ./mvnw -pl buffet-terminal exec:java -Dexec.args="--config=terminal-dev-1.properties"
 ```
 
+Perfil `dev` (dados de exemplo): PINs **1111** Balança, **2222** Caixa, **3333** Gerente, **4444** Suporte.
+Terminais já pareados: `terminal-dev-1.properties` (Balança, balança simulada), `-2` (Caixa), `-3` (Gerência).
+
 Logs do terminal: `~/.erp-buffet/logs/` (Windows: `%PROGRAMDATA%\ErpBuffet\logs`).
 
 ## Banco
