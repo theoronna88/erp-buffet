@@ -135,3 +135,57 @@
     -fx-font-weight: bold;
     -fx-padding: 12 0 0 0;
 }
+
+/* Balança */
+.rotulo-grande {
+    -fx-font-size: 24px;
+    -fx-font-weight: bold;
+}
+
+.campo-comanda {
+    -fx-font-size: 32px;
+    -fx-pref-width: 220px;
+}
+
+.comanda-atual {
+    -fx-font-size: 22px;
+}
+
+.mostrador-peso {
+    -fx-font-size: 96px;
+    -fx-font-weight: bold;
+    -fx-font-family: monospace;
+}
+
+.situacao-peso {
+    -fx-font-size: 22px;
+    -fx-text-fill: -color-fg-muted;
+}
+
+.aviso-balanca {
+    -fx-font-size: 18px;
+    -fx-text-fill: -color-warning-fg;
+}
+
+.mensagem-operacao {
+    -fx-font-size: 24px;
+    -fx-padding: 12;
+    -fx-background-radius: 8;
+}
+
+.mensagem-operacao.mensagem-sucesso {
+    -fx-background-color: -color-success-muted;
+    -fx-text-fill: -color-success-fg;
+}
+
+.mensagem-operacao.mensagem-erro {
+    -fx-background-color: -color-danger-muted;
+    -fx-text-fill: -color-danger-fg;
+}
+
+.botao-item {
+    -fx-min-width: 160px;
+    -fx-min-height: 80px;
+    -fx-font-size: 18px;
+    -fx-text-alignment: center;
+}

@@ -3,6 +3,7 @@ package com.suxberger.erp.terminal;
 import com.suxberger.erp.contrato.acesso.ConfiguracaoDoTerminal;
 import com.suxberger.erp.contrato.api.Cabecalhos;
 import com.suxberger.erp.contrato.hardware.HardwareDetectado;
+import com.suxberger.erp.contrato.ws.ComandaAlterada;
 import com.suxberger.erp.contrato.ws.MensagemWs;
 import com.suxberger.erp.contrato.ws.SessaoEncerrada;
 import com.suxberger.erp.contrato.ws.TipoMensagem;
@@ -14,10 +15,12 @@ import com.suxberger.erp.terminal.api.ClienteWs;
 import com.suxberger.erp.terminal.conexao.ConectorServidor;
 import com.suxberger.erp.terminal.conexao.EstadoConexao;
 import com.suxberger.erp.terminal.conexao.MonitorConexao;
+import com.suxberger.erp.terminal.conexao.Repetidor;
 import com.suxberger.erp.terminal.config.ArquivoDeConfiguracao;
 import com.suxberger.erp.terminal.config.ConfiguracaoTerminal;
 import com.suxberger.erp.terminal.hardware.FabricaPadrao;
 import com.suxberger.erp.terminal.hardware.GerenciadorHardware;
+import com.suxberger.erp.terminal.impressao.Layouts;
 import com.suxberger.erp.terminal.navegacao.JanelaPrincipal;
 import com.suxberger.erp.terminal.navegacao.Modulo;
 import com.suxberger.erp.terminal.navegacao.Navegador;
@@ -29,11 +32,15 @@ import com.suxberger.erp.terminal.pareamento.TelaPareamento;
 import com.suxberger.erp.terminal.sessao.ServicoDeSessaoHttp;
 import com.suxberger.erp.terminal.sessao.SessaoOperador;
 import com.suxberger.erp.terminal.sessao.VigiaDeInatividade;
+import com.suxberger.erp.terminal.telas.balanca.BalancaViewModel;
+import com.suxberger.erp.terminal.telas.balanca.ServicoDeComandasHttp;
+import com.suxberger.erp.terminal.telas.balanca.TelaBalanca;
 import com.suxberger.erp.terminal.telas.comum.TelaEmConstrucao;
 import com.suxberger.erp.terminal.telas.comum.TelaReconexao;
 import com.suxberger.erp.terminal.telas.terminais.ServicoDeTerminaisHttp;
 import com.suxberger.erp.terminal.telas.terminais.TelaTerminais;
 import com.suxberger.erp.terminal.telas.terminais.TerminaisViewModel;
+import com.suxberger.erp.terminal.ui.Sinalizador;
 import com.suxberger.erp.terminal.ui.Tarefas;
 import java.io.IOException;
 import java.net.URI;
@@ -43,6 +50,7 @@ import java.time.Duration;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
@@ -75,6 +83,9 @@ class Composicao {
     private ClienteWs ws;
     private ClienteApi api;
     private Navegador navegador;
+    private CentralDeNotificacoes notificacoes;
+    private Repetidor repetidor;
+    private String nomeDoTerminal = "";
 
     Composicao(JanelaPrincipal janela, Path arquivo) {
         this.janela = janela;
@@ -142,6 +153,8 @@ class Composicao {
         ClienteApi api = new ClienteApi(configuracao.servidor(), json, cabecalhos, monitor);
         this.api = api;
         CentralDeNotificacoes notificacoes = new CentralDeNotificacoes(Platform::runLater, json);
+        this.notificacoes = notificacoes;
+        this.repetidor = new Repetidor(monitor);
         ws = new ClienteWs(configuracao.enderecoWebSocket(), json, cabecalhos, new ClienteWs.Ouvinte() {
             @Override
             public void mensagem(MensagemWs mensagem) {
@@ -209,6 +222,7 @@ class Composicao {
     /** Configuração do terminal vinda do servidor: nome, tela inicial, bloqueio por inatividade e hardware. */
     private void aplicar(ConfiguracaoDoTerminal configuracao, Navegador navegador) {
         janela.mostrarNomeTerminal(configuracao.nome());
+        nomeDoTerminal = configuracao.nome();
         navegador.definirTelaInicial(configuracao.telaInicial());
         vigia.definirLimite(
                 Duration.ofSeconds(configuracao.configuracao().tela().bloqueioInatividadeSegundos()));
@@ -230,8 +244,44 @@ class Composicao {
         return switch (modulo) {
             case TERMINAIS ->
                 new TelaTerminais(new TerminaisViewModel(new ServicoDeTerminaisHttp(api), tarefas, navegador.erros()));
+            case PESAGEM -> telaDeBalanca();
             default -> new TelaEmConstrucao(modulo.titulo());
         };
+    }
+
+    private Tela telaDeBalanca() {
+        BalancaViewModel modelo = new BalancaViewModel(
+                new ServicoDeComandasHttp(api),
+                tarefas,
+                repetidor,
+                navegador.erros(),
+                Sinalizador.doSistema(),
+                UUID::randomUUID,
+                this::imprimirTicket);
+        Runnable configurar = () -> modelo.configurar(hardware.configuracaoDaBalanca(), hardware.estadoDaBalanca());
+        TelaBalanca tela = new TelaBalanca(modelo, () -> {
+            configurar.run();
+            modelo.carregarProdutos();
+        });
+        tela.cancelarAoSair(hardware.ouvirBalanca(leitura -> Platform.runLater(() -> modelo.receberLeitura(leitura))));
+        tela.cancelarAoSair(hardware.aoMudar(() -> Platform.runLater(configurar)));
+        tela.cancelarAoSair(notificacoes.assinar(
+                TipoMensagem.COMANDA_ALTERADA,
+                m -> modelo.comandaAlterada(
+                        notificacoes.dados(m, ComandaAlterada.class).comandaId())));
+        tela.cancelarAoSair(notificacoes.assinar(TipoMensagem.CATALOGO_ALTERADO, m -> modelo.carregarProdutos()));
+        configurar.run();
+        modelo.carregarProdutos();
+        return tela;
+    }
+
+    private void imprimirTicket(BalancaViewModel.PesagemLancada lancada, BalancaViewModel modelo) {
+        hardware.impressora(GerenciadorHardware.Finalidade.TICKET_PESAGEM)
+                .ifPresent(impressora -> tarefas.executar(
+                        () -> impressora.imprimir(
+                                Layouts.ticketDePesagem(lancada.comanda(), lancada.item(), nomeDoTerminal)),
+                        () -> {},
+                        erro -> modelo.avisar("Pesagem lançada, mas o ticket não foi impresso: " + erro.getMessage())));
     }
 
     /** O servidor não reconhece mais este terminal: apaga as credenciais locais e volta ao pareamento. */

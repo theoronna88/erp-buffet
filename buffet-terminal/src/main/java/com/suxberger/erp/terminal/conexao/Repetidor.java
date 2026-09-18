@@ -8,7 +8,7 @@ import java.util.function.Supplier;
  * mesma chave de idempotência em todas as tentativas (a chave é criada fora da chamada) ou com leituras: assim a
  * repetição nunca gera lançamento duplicado. Erros de negócio não são repetidos.
  */
-public class Repetidor {
+public class Repetidor implements ExecucaoResiliente {
 
     private final MonitorConexao monitor;
 
@@ -17,6 +17,7 @@ public class Repetidor {
     }
 
     /** Bloqueante: rode fora da thread do JavaFX. */
+    @Override
     public <T> T executar(Supplier<T> chamada) throws InterruptedException {
         while (true) {
             try {

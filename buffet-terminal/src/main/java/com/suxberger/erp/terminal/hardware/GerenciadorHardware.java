@@ -85,9 +85,10 @@ public class GerenciadorHardware implements AutoCloseable {
         return () -> ouvintesDaBalanca.remove(ouvinte);
     }
 
-    /** Chamado (fora da thread da interface) depois de cada configuração aplicada. */
-    public void aoMudar(Runnable ouvinte) {
+    /** Chamado (fora da thread da interface) depois de cada configuração aplicada. Devolve a ação que o remove. */
+    public Runnable aoMudar(Runnable ouvinte) {
         aoMudar.add(ouvinte);
+        return () -> aoMudar.remove(ouvinte);
     }
 
     public synchronized EstadoDispositivo estadoDaBalanca() {
