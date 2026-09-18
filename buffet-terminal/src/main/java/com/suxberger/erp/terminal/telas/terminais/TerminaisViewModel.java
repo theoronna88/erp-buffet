@@ -4,8 +4,12 @@ import com.suxberger.erp.contrato.acesso.AlterarTerminal;
 import com.suxberger.erp.contrato.acesso.Terminal;
 import com.suxberger.erp.contrato.hardware.Impressora;
 import com.suxberger.erp.contrato.hardware.SalvarImpressora;
+import com.suxberger.erp.contrato.hardware.StatusTesteHardware;
+import com.suxberger.erp.contrato.hardware.TesteHardware;
+import com.suxberger.erp.contrato.hardware.TipoTesteHardware;
 import com.suxberger.erp.terminal.ui.Tarefas;
 import com.suxberger.erp.terminal.ui.TratamentoDeErros;
+import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Consumer;
@@ -29,10 +33,59 @@ public class TerminaisViewModel {
     private final ObservableList<Impressora> impressoras = FXCollections.observableArrayList();
     private final StringProperty mensagem = new SimpleStringProperty("");
 
+    /** Intervalo entre as consultas do resultado de um teste remoto, e quantas no máximo. */
+    static final Duration INTERVALO_DO_TESTE = Duration.ofMillis(500);
+
+    static final int CONSULTAS_DO_TESTE = 50;
+
+    private final Consumer<Duration> esperar;
+
     public TerminaisViewModel(ServicoDeTerminais servico, Tarefas tarefas, TratamentoDeErros erros) {
+        this(servico, tarefas, erros, TerminaisViewModel::dormir);
+    }
+
+    TerminaisViewModel(
+            ServicoDeTerminais servico, Tarefas tarefas, TratamentoDeErros erros, Consumer<Duration> esperar) {
         this.servico = servico;
         this.tarefas = tarefas;
         this.erros = erros;
+        this.esperar = esperar;
+    }
+
+    /**
+     * Pede ao terminal um teste de hardware e acompanha até a resposta (ou até o servidor dar o teste por sem
+     * resposta). O resultado aparece na mensagem da tela.
+     */
+    public void testar(Terminal terminal, TipoTesteHardware tipo) {
+        mensagem.set("Teste enviado a \"" + terminal.nome() + "\"; aguardando o terminal…");
+        tarefas.executar(
+                () -> {
+                    TesteHardware teste = servico.solicitarTeste(terminal.id(), tipo);
+                    for (int i = 0; i < CONSULTAS_DO_TESTE && teste.status() == StatusTesteHardware.SOLICITADO; i++) {
+                        esperar.accept(INTERVALO_DO_TESTE);
+                        teste = servico.consultarTeste(terminal.id(), teste.id());
+                    }
+                    return teste;
+                },
+                teste -> mensagem.set(terminal.nome() + " — " + descricao(teste)),
+                this::falhou);
+    }
+
+    static String descricao(TesteHardware teste) {
+        return switch (teste.status()) {
+            case OK -> "ok: " + teste.resultado();
+            case FALHOU -> "falhou: " + teste.resultado();
+            case SEM_RESPOSTA, SOLICITADO -> "o terminal não respondeu (desligado, sem rede ou aplicativo fechado).";
+        };
+    }
+
+    private static void dormir(Duration duracao) {
+        try {
+            Thread.sleep(duracao);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException("Interrompido", e);
+        }
     }
 
     public ObservableList<Terminal> terminais() {

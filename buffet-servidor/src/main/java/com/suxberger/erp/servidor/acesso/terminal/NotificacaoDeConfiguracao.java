@@ -1,6 +1,7 @@
 package com.suxberger.erp.servidor.acesso.terminal;
 
 import com.suxberger.erp.contrato.ws.ConfigTerminalAlterada;
+import com.suxberger.erp.contrato.ws.TesteHardwareSolicitado;
 import com.suxberger.erp.contrato.ws.TipoMensagem;
 import com.suxberger.erp.servidor.acesso.impressora.ImpressoraAlterada;
 import com.suxberger.erp.servidor.acesso.impressora.ImpressoraService;
@@ -35,6 +36,14 @@ class NotificacaoDeConfiguracao {
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     void terminalRevogado(TerminalRevogado evento) {
         notificador.desconectar(evento.terminalId());
+    }
+
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    void testeSolicitado(TesteHardwareSolicitadoInterno evento) {
+        notificador.enviarPara(
+                evento.terminalId(),
+                TipoMensagem.TESTE_HARDWARE_SOLICITADO,
+                new TesteHardwareSolicitado(evento.testeId(), evento.tipo()));
     }
 
     private void avisar(UUID terminalId) {

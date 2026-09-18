@@ -7,9 +7,13 @@ import com.suxberger.erp.contrato.acesso.Terminal;
 import com.suxberger.erp.contrato.hardware.ConfiguracaoHardware;
 import com.suxberger.erp.contrato.hardware.Impressora;
 import com.suxberger.erp.contrato.hardware.SalvarImpressora;
+import com.suxberger.erp.contrato.hardware.StatusTesteHardware;
+import com.suxberger.erp.contrato.hardware.TesteHardware;
+import com.suxberger.erp.contrato.hardware.TipoTesteHardware;
 import com.suxberger.erp.terminal.Fixtures;
 import com.suxberger.erp.terminal.ui.Tarefas;
 import com.suxberger.erp.terminal.ui.TratamentoDeErros;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -58,10 +62,50 @@ class TerminaisViewModelTest {
         public void excluirImpressora(UUID id) {
             chamadas.add("excluir impressora");
         }
+
+        @Override
+        public TesteHardware solicitarTeste(UUID terminalId, TipoTesteHardware tipo) {
+            chamadas.add("testar " + tipo);
+            return teste(StatusTesteHardware.SOLICITADO, null);
+        }
+
+        @Override
+        public TesteHardware consultarTeste(UUID terminalId, UUID testeId) {
+            chamadas.add("consultar");
+            return respostas.isEmpty() ? teste(StatusTesteHardware.SOLICITADO, null) : respostas.removeFirst();
+        }
     };
 
+    private final List<TesteHardware> respostas = new ArrayList<>();
+    private final List<Duration> esperas = new ArrayList<>();
+
+    private static TesteHardware teste(StatusTesteHardware status, String resultado) {
+        return new TesteHardware(
+                UUID.randomUUID(), UUID.randomUUID(), TipoTesteHardware.ABRIR_GAVETA, status, resultado, null, null);
+    }
+
     private final TerminaisViewModel modelo =
-            new TerminaisViewModel(servico, Tarefas.sincronas(), TratamentoDeErros.soMensagens());
+            new TerminaisViewModel(servico, Tarefas.sincronas(), TratamentoDeErros.soMensagens(), esperas::add);
+
+    @Test
+    void testeRemotoAcompanhaAteOTerminalResponder() {
+        respostas.add(teste(StatusTesteHardware.SOLICITADO, null));
+        respostas.add(teste(StatusTesteHardware.OK, "Pulso de abertura enviado à gaveta."));
+
+        modelo.testar(caixa, TipoTesteHardware.ABRIR_GAVETA);
+
+        assertThat(chamadas).containsExactly("testar ABRIR_GAVETA", "consultar", "consultar");
+        assertThat(esperas).hasSize(2);
+        assertThat(modelo.mensagemProperty().get()).contains("ok: Pulso de abertura");
+    }
+
+    @Test
+    void terminalQueNaoRespondeTemDesistencia() {
+        modelo.testar(caixa, TipoTesteHardware.LER_BALANCA);
+
+        assertThat(esperas).hasSize(TerminaisViewModel.CONSULTAS_DO_TESTE);
+        assertThat(modelo.mensagemProperty().get()).contains("não respondeu");
+    }
 
     @Test
     void carregaTerminaisEImpressoras() {

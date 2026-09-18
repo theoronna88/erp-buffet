@@ -5,6 +5,7 @@ import com.suxberger.erp.contrato.acesso.Terminal;
 import com.suxberger.erp.contrato.hardware.Impressora;
 import com.suxberger.erp.contrato.hardware.TipoBalanca;
 import com.suxberger.erp.contrato.hardware.TipoImpressora;
+import com.suxberger.erp.contrato.hardware.TipoTesteHardware;
 import com.suxberger.erp.terminal.navegacao.Tela;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
@@ -24,6 +25,8 @@ import javafx.scene.control.ComboBox;
 import javafx.scene.control.Dialog;
 import javafx.scene.control.Label;
 import javafx.scene.control.ListCell;
+import javafx.scene.control.MenuButton;
+import javafx.scene.control.MenuItem;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.control.Tab;
 import javafx.scene.control.TabPane;
@@ -98,7 +101,18 @@ public class TelaTerminais implements Tela {
         atualizar.setOnAction(e -> modelo.carregar());
 
         // Terminais novos são pareados no próprio terminal, pelo técnico, com a senha de instalação.
-        HBox acoes = new HBox(8, configurar, revogar, atualizar);
+        MenuButton testar = new MenuButton("Testar hardware");
+        for (TipoTesteHardware tipo : TipoTesteHardware.values()) {
+            MenuItem item = new MenuItem(
+                    switch (tipo) {
+                        case IMPRIMIR_TESTE -> "Imprimir página de teste";
+                        case ABRIR_GAVETA -> "Abrir gaveta";
+                        case LER_BALANCA -> "Ler a balança";
+                    });
+            item.setOnAction(e -> selecionado().ifPresent(t -> modelo.testar(t, tipo)));
+            testar.getItems().add(item);
+        }
+        HBox acoes = new HBox(8, configurar, testar, revogar, atualizar);
         VBox conteudo = new VBox(8, acoes, tabelaTerminais);
         conteudo.setPadding(new Insets(12));
         return conteudo;

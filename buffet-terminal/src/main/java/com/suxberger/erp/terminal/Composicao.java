@@ -4,11 +4,13 @@ import com.suxberger.erp.contrato.acesso.ConfiguracaoDoTerminal;
 import com.suxberger.erp.contrato.api.Cabecalhos;
 import com.suxberger.erp.contrato.financeiro.ConferenciaCaixa;
 import com.suxberger.erp.contrato.hardware.HardwareDetectado;
+import com.suxberger.erp.contrato.hardware.ResultadoTesteHardware;
 import com.suxberger.erp.contrato.vendas.Comanda;
 import com.suxberger.erp.contrato.ws.CaixaFechamentoDecidido;
 import com.suxberger.erp.contrato.ws.ComandaAlterada;
 import com.suxberger.erp.contrato.ws.MensagemWs;
 import com.suxberger.erp.contrato.ws.SessaoEncerrada;
+import com.suxberger.erp.contrato.ws.TesteHardwareSolicitado;
 import com.suxberger.erp.contrato.ws.TipoMensagem;
 import com.suxberger.erp.hardware.descoberta.DescobertaHardware;
 import com.suxberger.erp.hardware.descoberta.DescobertaHardwareSimulada;
@@ -22,6 +24,7 @@ import com.suxberger.erp.terminal.conexao.MonitorConexao;
 import com.suxberger.erp.terminal.conexao.Repetidor;
 import com.suxberger.erp.terminal.config.ArquivoDeConfiguracao;
 import com.suxberger.erp.terminal.config.ConfiguracaoTerminal;
+import com.suxberger.erp.terminal.hardware.ExecutorDeTestes;
 import com.suxberger.erp.terminal.hardware.FabricaPadrao;
 import com.suxberger.erp.terminal.hardware.GerenciadorHardware;
 import com.suxberger.erp.terminal.impressao.Layouts;
@@ -219,6 +222,19 @@ class Composicao {
                         + com.suxberger.erp.terminal.ui.Formatos.dinheiro(dados.diferencaTotal())
                         + ") e aguarda a sua aprovação: menu \"Aprovações de caixa\" ou no terminal do caixa.");
             }
+        });
+        // Teste de hardware pedido pelo técnico de outra máquina: executa aqui e devolve, sem depender de operador.
+        ExecutorDeTestes executorDeTestes = new ExecutorDeTestes(hardware, () -> nomeDoTerminal, Duration.ofSeconds(5));
+        notificacoes.assinar(TipoMensagem.TESTE_HARDWARE_SOLICITADO, mensagem -> {
+            TesteHardwareSolicitado pedido = notificacoes.dados(mensagem, TesteHardwareSolicitado.class);
+            tarefas.executar(
+                    () -> {
+                        ResultadoTesteHardware resultado = executorDeTestes.executar(pedido.tipo());
+                        api.put("/api/v1/terminais/eu/testes/" + pedido.testeId(), resultado, Void.class);
+                        return resultado;
+                    },
+                    resultado -> log.info("Teste de hardware {}: {}", pedido.tipo(), resultado.descricao()),
+                    erro -> log.warn("Não foi possível devolver o teste de hardware: {}", erro.getMessage()));
         });
         notificacoes.assinar(TipoMensagem.SESSAO_ENCERRADA, mensagem -> {
             SessaoEncerrada dados = notificacoes.dados(mensagem, SessaoEncerrada.class);

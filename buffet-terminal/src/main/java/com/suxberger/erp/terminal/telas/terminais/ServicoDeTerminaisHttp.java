@@ -4,6 +4,9 @@ import com.suxberger.erp.contrato.acesso.AlterarTerminal;
 import com.suxberger.erp.contrato.acesso.Terminal;
 import com.suxberger.erp.contrato.hardware.Impressora;
 import com.suxberger.erp.contrato.hardware.SalvarImpressora;
+import com.suxberger.erp.contrato.hardware.SolicitarTesteHardware;
+import com.suxberger.erp.contrato.hardware.TesteHardware;
+import com.suxberger.erp.contrato.hardware.TipoTesteHardware;
 import com.suxberger.erp.terminal.api.ClienteApi;
 import java.util.List;
 import java.util.Optional;
@@ -48,5 +51,16 @@ public class ServicoDeTerminaisHttp implements ServicoDeTerminais {
     @Override
     public void excluirImpressora(UUID id) {
         api.delete("/api/v1/impressoras/" + id);
+    }
+
+    @Override
+    public TesteHardware solicitarTeste(UUID terminalId, TipoTesteHardware tipo) {
+        return api.post(
+                "/api/v1/terminais/" + terminalId + "/testes", new SolicitarTesteHardware(tipo), TesteHardware.class);
+    }
+
+    @Override
+    public TesteHardware consultarTeste(UUID terminalId, UUID testeId) {
+        return api.get("/api/v1/terminais/" + terminalId + "/testes/" + testeId, TesteHardware.class);
     }
 }

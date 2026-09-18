@@ -65,6 +65,7 @@ Os três já estão pareados (não passam pela tela de instalação). O aplicati
 **Terminal 3 (Gerência), PIN 3333 ou 4444** — menu com os módulos liberados.
 
 - "Terminais e hardware" (só o técnico, PIN 4444): lista os terminais, revoga, e muda balança/impressoras de qualquer terminal; a mudança vale na hora, sem reiniciar o terminal afetado.
+- Ainda em "Terminais e hardware", o botão "Testar hardware" pede ao terminal escolhido (que precisa estar aberto) uma página de teste, a abertura da gaveta ou a leitura da balança. O terminal executa na hora e o resultado aparece na barra de baixo. A página de teste simulada cai na pasta da impressora (seção 6) e a abertura da gaveta fica registrada no `gaveta.log`.
 - "Cadastros" (PIN 3333): produtos por quilo e unitários, categorias. Produto não se apaga: desative-o e ele some da balança e do caixa.
 - "Operadores e papéis": cadastrar operadores (nome, PIN, papéis) e montar papéis. Ninguém concede o que não tem: o gerente não atribui o papel Suporte, não cria papel com permissão do técnico e não altera o técnico (tente: o servidor recusa).
 - "Relatórios" aparece no menu, mas a tela é da Fase 4 (por enquanto, "em construção").

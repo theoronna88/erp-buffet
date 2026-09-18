@@ -31,6 +31,8 @@ class GerenciadorHardwareTest {
     static class FabricaContadora implements FabricaDeDispositivos {
         final List<String> criados = new ArrayList<>();
         final List<String> parados = new ArrayList<>();
+        final List<String> saidas = new ArrayList<>();
+        RuntimeException falhaNaImpressao;
         Consumer<LeituraPeso> ouvinteDaBalanca;
 
         @Override
@@ -57,10 +59,17 @@ class GerenciadorHardwareTest {
             criados.add("termica " + cadastrada.nome());
             return new com.suxberger.erp.hardware.impressao.Impressora() {
                 @Override
-                public void imprimir(DocumentoImpressao documento) {}
+                public void imprimir(DocumentoImpressao documento) {
+                    if (falhaNaImpressao != null) {
+                        throw falhaNaImpressao;
+                    }
+                    saidas.add(cadastrada.nome() + ": " + documento.titulo());
+                }
 
                 @Override
-                public void abrirGaveta() {}
+                public void abrirGaveta() {
+                    saidas.add(cadastrada.nome() + ": gaveta");
+                }
             };
         }
 
@@ -147,8 +156,7 @@ class GerenciadorHardwareTest {
         assertThat(recebidas).containsExactly(new LeituraPeso.Estavel(300));
     }
 
-    private static ConfiguracaoDoTerminal configuracao(
-            ConfiguracaoBalanca balanca, Impressora comprovante, Impressora gaveta) {
+    static ConfiguracaoDoTerminal configuracao(ConfiguracaoBalanca balanca, Impressora comprovante, Impressora gaveta) {
         List<Impressora> impressoras = new ArrayList<>();
         if (comprovante != null) {
             impressoras.add(comprovante);
@@ -169,7 +177,7 @@ class GerenciadorHardwareTest {
                 ModoImpressao.SIMULADA);
     }
 
-    private static Impressora termica(String nome) {
+    static Impressora termica(String nome) {
         return new Impressora(
                 UUID.randomUUID(),
                 nome,

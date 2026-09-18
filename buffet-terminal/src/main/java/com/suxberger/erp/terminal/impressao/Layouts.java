@@ -15,6 +15,21 @@ public final class Layouts {
 
     private Layouts() {}
 
+    /** Página de teste pedida pelo técnico: confirma que a impressora certa recebe e imprime. */
+    public static DocumentoImpressao paginaDeTeste(String terminal, String usos) {
+        return DocumentoImpressao.novo("Página de teste")
+                .destaque("PÁGINA DE TESTE")
+                .separador()
+                .colunas("Terminal", terminal)
+                .colunas("Usada para", usos)
+                .texto(Formatos.dataHora(Instant.now()))
+                .separador()
+                .centro("Se você está lendo isto, a impressora funciona.")
+                .destaque(NAO_FISCAL)
+                .corte()
+                .construir();
+    }
+
     /** Ticket de pesagem: número da comanda, peso, preço/kg, valor e hora. */
     public static DocumentoImpressao ticketDePesagem(Comanda comanda, ItemComanda item, String terminal) {
         return DocumentoImpressao.novo("Pesagem comanda " + comanda.numero())
