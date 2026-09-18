@@ -38,6 +38,9 @@ import com.suxberger.erp.terminal.sessao.VigiaDeInatividade;
 import com.suxberger.erp.terminal.telas.balanca.BalancaViewModel;
 import com.suxberger.erp.terminal.telas.balanca.ServicoDeComandasHttp;
 import com.suxberger.erp.terminal.telas.balanca.TelaBalanca;
+import com.suxberger.erp.terminal.telas.cadastros.CadastrosViewModel;
+import com.suxberger.erp.terminal.telas.cadastros.ServicoDeCadastrosHttp;
+import com.suxberger.erp.terminal.telas.cadastros.TelaCadastros;
 import com.suxberger.erp.terminal.telas.caixa.CaixaViewModel;
 import com.suxberger.erp.terminal.telas.caixa.SaidaDoCaixa;
 import com.suxberger.erp.terminal.telas.caixa.ServicoDeCaixaHttp;
@@ -263,6 +266,12 @@ class Composicao {
                 new TelaTerminais(new TerminaisViewModel(new ServicoDeTerminaisHttp(api), tarefas, navegador.erros()));
             case PESAGEM -> telaDeBalanca();
             case CAIXA -> telaDeCaixa();
+            case CADASTROS -> {
+                CadastrosViewModel modelo =
+                        new CadastrosViewModel(new ServicoDeCadastrosHttp(api), tarefas, navegador.erros());
+                TelaCadastros tela = new TelaCadastros(modelo);
+                yield tela;
+            }
             default -> new TelaEmConstrucao(modulo.titulo());
         };
     }

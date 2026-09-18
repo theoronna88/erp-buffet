@@ -38,3 +38,4 @@ build/
 ### Planejamento (fica só local, fora do Git) ###
 PLANO_ERP_BUFFET*.md
 ROTEIRO_ETAPAS.md
+**/logs/
