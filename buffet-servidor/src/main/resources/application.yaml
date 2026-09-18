@@ -42,6 +42,8 @@ management:
         include: health
 
 buffet:
+  # Fuso do restaurante: define o "dia" e a "hora" dos relatórios.
+  fuso-horario: ${BUFFET_FUSO_HORARIO:America/Sao_Paulo}
   instalacao:
     # Definida pelo técnico ao instalar o servidor; exigida para parear terminais. Vazia: pareamento desativado.
     senha: ${BUFFET_SENHA_INSTALACAO:}

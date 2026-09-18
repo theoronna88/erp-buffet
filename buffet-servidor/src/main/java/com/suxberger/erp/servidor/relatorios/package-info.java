@@ -1,9 +1,15 @@
 /**
- * Consultas somente leitura (vendas do dia, por forma de pagamento, por operador). Única exceção autorizada a ler tabelas de outros módulos via SQL.
+ * Relatórios de vendas (somente leitura).
  *
- * <p>Fase: 4. O pacote raiz é a API pública do módulo; subpacotes são internos (seção 8.2 do plano).
+ * <p><b>Exceção declarada à regra de fronteiras</b> (seção 8.2, regra 5 do plano): este módulo lê por SQL as tabelas
+ * de {@code vendas}, {@code acesso} e {@code plataforma} (auditoria), sem passar pelas APIs deles, porque só consulta e
+ * nunca altera nada. Em código Java, depende só do que a lista abaixo permite.
+ *
+ * <p>Fase: 4. O pacote raiz é a API pública do módulo; subpacotes são internos.
  */
-@ApplicationModule(displayName = "Relatórios")
+@ApplicationModule(
+        displayName = "Relatórios",
+        allowedDependencies = {"acesso", "plataforma"})
 package com.suxberger.erp.servidor.relatorios;
 
 import org.springframework.modulith.ApplicationModule;
