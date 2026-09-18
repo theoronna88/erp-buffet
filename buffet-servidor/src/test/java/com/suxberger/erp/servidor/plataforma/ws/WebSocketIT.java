@@ -1,16 +1,20 @@
 package com.suxberger.erp.servidor.plataforma.ws;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.suxberger.erp.contrato.ws.MensagemWs;
 import com.suxberger.erp.contrato.ws.TipoMensagem;
-import com.suxberger.erp.servidor.TestcontainersConfiguration;
 import com.suxberger.erp.servidor.plataforma.NotificadorTerminais;
+import com.suxberger.erp.servidor.suporte.AcessosDeTeste;
+import com.suxberger.erp.servidor.suporte.TerminalDeTeste;
+import com.suxberger.erp.servidor.suporte.TesteDeIntegracao;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.WebSocket;
 import java.time.Duration;
 import java.util.Map;
+import java.util.UUID;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.CompletionStage;
 import java.util.concurrent.LinkedBlockingQueue;
@@ -19,13 +23,10 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
-import org.springframework.context.annotation.Import;
 import tools.jackson.databind.json.JsonMapper;
 
-@Import(TestcontainersConfiguration.class)
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@TesteDeIntegracao
 class WebSocketIT {
 
     @LocalServerPort
@@ -37,16 +38,23 @@ class WebSocketIT {
     @Autowired
     private ConexoesWs conexoes;
 
+    @Autowired
+    private AcessosDeTeste acessos;
+
+    private TerminalDeTeste terminal;
+
     private final JsonMapper json = JsonMapper.builder().build();
     private final BlockingQueue<String> recebidas = new LinkedBlockingQueue<>();
     private WebSocket ws;
 
     @BeforeEach
     void conectar() throws Exception {
+        terminal = acessos.novoTerminal();
         int antes = conexoes.quantidade();
-        ws = HttpClient.newHttpClient()
-                .newWebSocketBuilder()
-                .connectTimeout(Duration.ofSeconds(5))
+        WebSocket.Builder construtor =
+                HttpClient.newHttpClient().newWebSocketBuilder().connectTimeout(Duration.ofSeconds(5));
+        terminal.cabecalhos().forEach(construtor::header);
+        ws = construtor
                 .buildAsync(URI.create("ws://localhost:" + porta + "/ws"), new Ouvinte())
                 .get(5, TimeUnit.SECONDS);
         aguardar(() -> conexoes.quantidade() > antes);
@@ -72,6 +80,24 @@ class WebSocketIT {
         MensagemWs mensagem = proxima();
         assertThat(mensagem.tipo()).isEqualTo("COMANDA_ALTERADA");
         assertThat(mensagem.dados()).isEqualTo(Map.of("numero", 42));
+    }
+
+    @Test
+    void notificacaoDirigidaChegaSoAoTerminalDoHandshake() throws Exception {
+        notificador.enviarPara(UUID.randomUUID(), TipoMensagem.CATALOGO_ALTERADO, null);
+        notificador.enviarPara(terminal.id(), TipoMensagem.CONFIG_TERMINAL_ALTERADA, Map.of("terminalId", "x"));
+
+        assertThat(proxima().tipo()).isEqualTo("CONFIG_TERMINAL_ALTERADA");
+    }
+
+    @Test
+    void handshakeSemTerminalEhRecusado() {
+        assertThatThrownBy(() -> HttpClient.newHttpClient()
+                        .newWebSocketBuilder()
+                        .buildAsync(URI.create("ws://localhost:" + porta + "/ws"), new Ouvinte())
+                        .get(5, TimeUnit.SECONDS))
+                .rootCause()
+                .hasMessageContaining("401");
     }
 
     @Test

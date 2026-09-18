@@ -1,4 +1,4 @@
-package com.suxberger.erp.servidor.plataforma.seguranca;
+package com.suxberger.erp.servidor.acesso.seguranca;
 
 import com.suxberger.erp.contrato.erro.CodigoErro;
 import com.suxberger.erp.servidor.plataforma.web.EscritorDeProblemas;

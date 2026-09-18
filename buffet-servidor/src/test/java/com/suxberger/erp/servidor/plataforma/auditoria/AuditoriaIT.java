@@ -3,21 +3,18 @@ package com.suxberger.erp.servidor.plataforma.auditoria;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import com.suxberger.erp.servidor.TestcontainersConfiguration;
 import com.suxberger.erp.servidor.plataforma.Auditoria;
+import com.suxberger.erp.servidor.suporte.TesteDeIntegracao;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.transaction.support.TransactionTemplate;
 
-@Import(TestcontainersConfiguration.class)
-@SpringBootTest
+@TesteDeIntegracao
 class AuditoriaIT {
 
     @Autowired

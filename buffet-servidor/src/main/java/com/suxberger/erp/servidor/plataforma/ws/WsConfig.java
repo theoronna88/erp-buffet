@@ -1,5 +1,7 @@
 package com.suxberger.erp.servidor.plataforma.ws;
 
+import com.suxberger.erp.servidor.plataforma.FonteDeAutoria;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.web.socket.config.annotation.EnableWebSocket;
 import org.springframework.web.socket.config.annotation.WebSocketConfigurer;
@@ -15,15 +17,20 @@ class WsConfig implements WebSocketConfigurer {
 
     private final ConexoesWs conexoes;
     private final JsonMapper json;
+    private final ObjectProvider<FonteDeAutoria> autoria;
 
-    WsConfig(ConexoesWs conexoes, JsonMapper json) {
+    WsConfig(ConexoesWs conexoes, JsonMapper json, ObjectProvider<FonteDeAutoria> autoria) {
         this.conexoes = conexoes;
         this.json = json;
+        this.autoria = autoria;
     }
 
     @Override
     public void registerWebSocketHandlers(WebSocketHandlerRegistry registro) {
         // Rede local: terminais JavaFX, não navegadores; a origem não é verificada.
-        registro.addHandler(new ManipuladorWs(conexoes, json), CAMINHO).setAllowedOrigins("*");
+        // O handshake passa pela segurança HTTP: só terminais autenticados chegam aqui.
+        registro.addHandler(new ManipuladorWs(conexoes, json), CAMINHO)
+                .addInterceptors(new TerminalNoHandshake(autoria))
+                .setAllowedOrigins("*");
     }
 }

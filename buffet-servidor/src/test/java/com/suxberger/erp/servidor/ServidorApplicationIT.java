@@ -1,11 +1,9 @@
 package com.suxberger.erp.servidor;
 
+import com.suxberger.erp.servidor.suporte.TesteDeIntegracao;
 import org.junit.jupiter.api.Test;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.context.annotation.Import;
 
-@Import(TestcontainersConfiguration.class)
-@SpringBootTest
+@TesteDeIntegracao
 class ServidorApplicationIT {
 
     @Test

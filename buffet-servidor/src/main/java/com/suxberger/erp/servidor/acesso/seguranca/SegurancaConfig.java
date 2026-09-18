@@ -1,30 +1,36 @@
-package com.suxberger.erp.servidor.plataforma.seguranca;
+package com.suxberger.erp.servidor.acesso.seguranca;
 
+import com.suxberger.erp.servidor.acesso.terminal.TerminalService;
+import com.suxberger.erp.servidor.plataforma.web.EscritorDeProblemas;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.AnonymousAuthenticationFilter;
 
 /**
- * Segurança HTTP do servidor. Por enquanto só o health do Actuator é público e todo o resto é negado; a
- * autenticação por terminal (X-Terminal-Id + chave) e por PIN do operador entra nas etapas 1.4 e 1.5.
+ * Segurança HTTP (seção 9.5 do plano). Público: o health do Actuator e o uso do código de pareamento. Todo o resto,
+ * inclusive o WebSocket, exige o terminal autenticado; operador e permissões são conferidos por endpoint.
  */
 @Configuration(proxyBeanMethods = false)
 class SegurancaConfig {
 
     @Bean
-    SecurityFilterChain segurancaHttp(HttpSecurity http, RespostasDeSeguranca respostas) throws Exception {
+    SecurityFilterChain segurancaHttp(
+            HttpSecurity http, RespostasDeSeguranca respostas, TerminalService terminais, EscritorDeProblemas problemas)
+            throws Exception {
         return http.csrf(csrf -> csrf.disable())
                 .sessionManagement(sessao -> sessao.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .addFilterBefore(new FiltroDeAutenticacao(terminais, problemas), AnonymousAuthenticationFilter.class)
                 .authorizeHttpRequests(requisicoes -> requisicoes
                         .requestMatchers("/actuator/health", "/actuator/health/**")
                         .permitAll()
-                        // Provisório: o handshake passa a exigir o terminal autenticado na etapa 1.4.
-                        .requestMatchers("/ws")
+                        .requestMatchers(HttpMethod.POST, "/api/v1/pareamentos/*/uso")
                         .permitAll()
                         .anyRequest()
-                        .denyAll())
+                        .authenticated())
                 .exceptionHandling(
                         erros -> erros.authenticationEntryPoint(respostas).accessDeniedHandler(respostas))
                 .build();
