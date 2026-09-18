@@ -51,7 +51,8 @@ public enum CodigoErro {
 
     // Financeiro
     CAIXA_FECHADO(422),
-    CAIXA_JA_ABERTO(409);
+    CAIXA_JA_ABERTO(409),
+    SALDO_INSUFICIENTE(422);
 
     private final int statusHttp;
 

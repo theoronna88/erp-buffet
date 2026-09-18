@@ -4,6 +4,7 @@ import com.suxberger.erp.contrato.vendas.ComandaResumo;
 import com.suxberger.erp.servidor.vendas.dominio.Comanda;
 import com.suxberger.erp.servidor.vendas.dominio.Dinheiro;
 import com.suxberger.erp.servidor.vendas.dominio.ItemComanda;
+import com.suxberger.erp.servidor.vendas.dominio.Pagamento;
 import com.suxberger.erp.servidor.vendas.dominio.Peso;
 
 /** Domínio → DTOs do contrato. */
@@ -17,10 +18,17 @@ final class MapeadorDeComanda {
                 comanda.getNumero(),
                 comanda.getStatus(),
                 comanda.getAbertaEm(),
+                comanda.getFechadaEm().orElse(null),
                 comanda.getItens().stream().map(MapeadorDeComanda::paraDto).toList(),
+                comanda.getPagamentos().stream().map(MapeadorDeComanda::paraDto).toList(),
                 comanda.subtotal().valor(),
                 comanda.getDesconto().valor(),
                 comanda.total().valor(),
+                comanda.totalPago().valor(),
+                comanda.restante().valor(),
+                comanda.troco().valor(),
+                comanda.getDocumentoConsumidor().orElse(null),
+                comanda.getTipoDocumentoFiscalSolicitado().orElse(null),
                 comanda.getVersao() == null ? 0 : comanda.getVersao());
     }
 
@@ -48,5 +56,15 @@ final class MapeadorDeComanda {
                 item.getTerminalId(),
                 item.isCancelado(),
                 item.getMotivoCancelamento().orElse(null));
+    }
+
+    private static com.suxberger.erp.contrato.vendas.Pagamento paraDto(Pagamento pagamento) {
+        return new com.suxberger.erp.contrato.vendas.Pagamento(
+                pagamento.getId(),
+                pagamento.getForma(),
+                pagamento.getValor().valor(),
+                pagamento.getValorRecebido().map(Dinheiro::valor).orElse(null),
+                pagamento.troco().valor(),
+                pagamento.getRegistradoEm());
     }
 }

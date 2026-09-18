@@ -22,6 +22,11 @@ spring:
       hibernate:
         jdbc:
           time_zone: UTC
+  modulith:
+    events:
+      # Eventos entre módulos (ex.: ComandaFechada → financeiro, fiscal) que não terminaram antes de uma queda são
+      # reenviados na subida seguinte; os ouvintes são idempotentes.
+      republish-outstanding-events-on-restart: true
   flyway:
     # Uma subpasta por módulo (db/migration/<modulo>); o Flyway varre as subpastas.
     locations: classpath:db/migration
