@@ -189,6 +189,7 @@ public class TelaEstoque implements Tela {
                             coluna("Tipo", m -> switch (m.tipo()) {
                                 case ENTRADA -> "Entrada";
                                 case PRODUCAO -> "Produção";
+                                case ESTORNO_PRODUCAO -> "Produção cancelada";
                                 case AJUSTE -> "Inventário";
                             }),
                             coluna("Quantidade", m -> Formatos.quantidade(m.quantidade(), sigla)),

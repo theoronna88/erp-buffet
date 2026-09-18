@@ -55,6 +55,74 @@ class EstoqueService implements EstoqueApi {
                 .collect(Collectors.toMap(InsumoParaFicha::id, Function.identity()));
     }
 
+    @Override
+    public BigDecimal baixarParaProducao(UUID referencia, Map<UUID, BigDecimal> consumo, String descricao) {
+        List<Insumo> bloqueados = insumos.paraMovimentar(consumo.keySet());
+        List<ExtratoDeEstoque.DaReferencia> feitas = movimentos.daReferencia(referencia);
+        if (!feitas.isEmpty()) {
+            return feitas.stream()
+                    .filter(m -> m.tipo() == TipoMovimentoEstoque.PRODUCAO)
+                    .map(m -> m.valor().negate())
+                    .reduce(BigDecimal.ZERO, BigDecimal::add);
+        }
+        if (bloqueados.size() != consumo.size()) {
+            throw new ErroNegocioException(CodigoErro.INSUMO_INVALIDO, "Insumo da ficha técnica não encontrado.");
+        }
+        BigDecimal total = BigDecimal.ZERO.setScale(2);
+        UUID operador = acesso.operadorAtual().orElse(null);
+        for (Insumo insumo : bloqueados) {
+            BigDecimal quantidade = consumo.get(insumo.getId());
+            BigDecimal valor = insumo.baixar(quantidade);
+            total = total.add(valor);
+            movimentos.registrar(
+                    insumo,
+                    TipoMovimentoEstoque.PRODUCAO,
+                    quantidade.negate(),
+                    valor.negate(),
+                    descricao,
+                    referencia,
+                    operador,
+                    relogio.instant());
+        }
+        return total;
+    }
+
+    @Override
+    public void estornarProducao(UUID referencia, String descricao) {
+        List<ExtratoDeEstoque.DaReferencia> feitas = movimentos.daReferencia(referencia);
+        if (feitas.stream().anyMatch(m -> m.tipo() == TipoMovimentoEstoque.ESTORNO_PRODUCAO)) {
+            return;
+        }
+        List<ExtratoDeEstoque.DaReferencia> baixas = feitas.stream()
+                .filter(m -> m.tipo() == TipoMovimentoEstoque.PRODUCAO)
+                .toList();
+        if (baixas.isEmpty()) {
+            return;
+        }
+        Map<UUID, Insumo> bloqueados =
+                insumos
+                        .paraMovimentar(baixas.stream()
+                                .map(ExtratoDeEstoque.DaReferencia::insumo)
+                                .toList())
+                        .stream()
+                        .collect(Collectors.toMap(Insumo::getId, Function.identity()));
+        UUID operador = acesso.operadorAtual().orElse(null);
+        for (ExtratoDeEstoque.DaReferencia baixa : baixas) {
+            Insumo insumo = bloqueados.get(baixa.insumo());
+            // Devolve pelo valor da baixa (não pelo custo de hoje): o custo médio volta ao que seria sem ela.
+            insumo.entrada(baixa.quantidade().negate(), baixa.valor().negate());
+            movimentos.registrar(
+                    insumo,
+                    TipoMovimentoEstoque.ESTORNO_PRODUCAO,
+                    baixa.quantidade().negate(),
+                    baixa.valor().negate(),
+                    descricao,
+                    referencia,
+                    operador,
+                    relogio.instant());
+        }
+    }
+
     @Transactional(readOnly = true)
     List<com.suxberger.erp.contrato.estoque.Insumo> listar() {
         return insumos.findAllByOrderByNomeAsc().stream().map(Insumo::paraDto).toList();

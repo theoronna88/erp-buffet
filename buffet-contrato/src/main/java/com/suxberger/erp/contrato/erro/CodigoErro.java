@@ -67,7 +67,8 @@ public enum CodigoErro {
 
     // Estoque e produção
     INSUMO_INVALIDO(422),
-    FICHA_TECNICA_INVALIDA(422);
+    FICHA_TECNICA_INVALIDA(422),
+    PRODUCAO_INVALIDA(422);
 
     private final int statusHttp;
 

@@ -61,6 +61,7 @@ import com.suxberger.erp.terminal.telas.operadores.OperadoresViewModel;
 import com.suxberger.erp.terminal.telas.operadores.ServicoDeOperadoresHttp;
 import com.suxberger.erp.terminal.telas.operadores.TelaOperadores;
 import com.suxberger.erp.terminal.telas.producao.FichasViewModel;
+import com.suxberger.erp.terminal.telas.producao.ProducaoDoDiaViewModel;
 import com.suxberger.erp.terminal.telas.producao.ServicoDeProducaoHttp;
 import com.suxberger.erp.terminal.telas.producao.TelaProducao;
 import com.suxberger.erp.terminal.telas.relatorios.RelatoriosViewModel;
@@ -304,12 +305,24 @@ class Composicao {
                 yield tela;
             }
             case APROVACOES -> telaDeAprovacoes();
-            case PRODUCAO ->
-                new TelaProducao(new FichasViewModel(
-                        new ServicoDeProducaoHttp(api),
-                        tarefas,
-                        navegador.erros(),
-                        sessao.tem(com.suxberger.erp.contrato.acesso.Permissao.GERENCIAR_ESTOQUE)));
+            case PRODUCAO -> {
+                ServicoDeProducaoHttp servico = new ServicoDeProducaoHttp(api);
+                yield new TelaProducao(
+                        new FichasViewModel(
+                                servico,
+                                tarefas,
+                                navegador.erros(),
+                                sessao.tem(com.suxberger.erp.contrato.acesso.Permissao.GERENCIAR_ESTOQUE)),
+                        new ProducaoDoDiaViewModel(
+                                servico,
+                                tarefas,
+                                repetidor,
+                                navegador.erros(),
+                                UUID::randomUUID,
+                                sessao::tem,
+                                Dialogos::pedirPin,
+                                Clock.systemDefaultZone()));
+            }
             case ESTOQUE ->
                 new TelaEstoque(new EstoqueViewModel(
                         new ServicoDeEstoqueHttp(api), tarefas, repetidor, navegador.erros(), UUID::randomUUID));

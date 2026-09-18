@@ -62,6 +62,22 @@ class ExtratoDeEstoque {
                 .update();
     }
 
+    record DaReferencia(UUID insumo, TipoMovimentoEstoque tipo, BigDecimal quantidade, BigDecimal valor) {}
+
+    List<DaReferencia> daReferencia(UUID referencia) {
+        return jdbc.sql("""
+                        SELECT insumo_id, tipo, quantidade, valor FROM estoque_movimento
+                         WHERE referencia_id = :referencia ORDER BY registrado_em, id
+                        """)
+                .param("referencia", referencia)
+                .query((rs, n) -> new DaReferencia(
+                        rs.getObject("insumo_id", UUID.class),
+                        TipoMovimentoEstoque.valueOf(rs.getString("tipo")),
+                        rs.getBigDecimal("quantidade"),
+                        rs.getBigDecimal("valor")))
+                .list();
+    }
+
     boolean existem(UUID insumo) {
         return jdbc.sql("SELECT EXISTS (SELECT 1 FROM estoque_movimento WHERE insumo_id = :id)")
                 .param("id", insumo)

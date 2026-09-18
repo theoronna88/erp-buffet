@@ -6,11 +6,17 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.suxberger.erp.contrato.estoque.Insumo;
 import com.suxberger.erp.contrato.estoque.Unidade;
 import com.suxberger.erp.contrato.producao.ItemFicha;
+import com.suxberger.erp.contrato.producao.LancamentoProducao;
 import com.suxberger.erp.contrato.producao.Preparacao;
+import com.suxberger.erp.contrato.producao.ProducaoDoDia;
+import com.suxberger.erp.contrato.producao.RegistrarProducao;
+import com.suxberger.erp.contrato.producao.RegistrarSobra;
 import com.suxberger.erp.contrato.producao.SalvarPreparacao;
+import com.suxberger.erp.contrato.producao.Sobra;
 import com.suxberger.erp.terminal.ui.Tarefas;
 import com.suxberger.erp.terminal.ui.TratamentoDeErros;
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -54,6 +60,31 @@ class FichasViewModelTest {
         @Override
         public List<Insumo> insumos() {
             return List.of(ARROZ, OLEO, VELHO);
+        }
+
+        @Override
+        public ProducaoDoDia dia(LocalDate data) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
+        public LancamentoProducao produzir(RegistrarProducao pedido, UUID chave) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
+        public LancamentoProducao cancelar(UUID lancamento, String motivo, Optional<String> autorizador) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
+        public Sobra sobra(RegistrarSobra pedido, UUID chave) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
+        public void excluirSobra(UUID sobra) {
+            throw new UnsupportedOperationException();
         }
     };
 

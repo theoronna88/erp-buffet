@@ -39,7 +39,7 @@ Os três já estão pareados (não passam pela tela de instalação). O aplicati
 | 2222 | Carlos (Caixa) | Caixa |
 | 3333 | Gabriela (Gerente) | Tudo, menos terminais e hardware (autoriza cancelamentos, descontos, sangrias e o fechamento de caixa que não bateu) |
 | 4444 | Sérgio (Suporte, o técnico) | Relatórios, operadores, terminais e hardware |
-| 5555 | Cida (Cozinha) | Produção do dia e sobras (a partir da etapa 5.3) |
+| 5555 | Cida (Cozinha) | Produção do dia e sobras por cuba |
 
 ## 5. Roteiro de teste: o fluxo central
 
@@ -73,6 +73,8 @@ Os três já estão pareados (não passam pela tela de instalação). O aplicati
 - "Aprovações de caixa" (PIN 3333): fechamentos de caixa que não bateram (ver abaixo).
 - "Estoque" (PIN 3333): insumos com saldo, estoque mínimo e custo médio. "Entrada…" registra a compra (quantidade e valor pago) e recalcula o custo médio ponderado; "Inventário…" informa a contagem física e o sistema lança o ajuste; "Extrato…" mostra cada movimento com saldo e custo depois dele. Insumo abaixo do mínimo aparece em vermelho.
 - "Produção" → "Fichas técnicas" (PIN 3333 edita; a Cozinha, PIN 5555, só consulta): cada preparação (arroz, feijão, frango…) com os insumos de uma receita e quanto ela rende em kg. O custo por kg sai do custo médio atual dos insumos e muda sozinho quando uma entrada muda o custo.
+- "Produção" → "Produção do dia" (PIN 5555 ou 3333): escolha a preparação e informe os kg de cada panela ou reposição. Os insumos são baixados do estoque pela ficha (veja o extrato em "Estoque") e o lançamento guarda o custo do momento. Lançamento errado: "Cancelar lançamento…" pede o motivo e o PIN do gerente, e os insumos voltam ao estoque.
+- "Produção" → "Sobras por cuba": ao fim do serviço, pese o que voltou de cada cuba e informe se foi descarte (desperdício) ou reaproveitamento (fica para amanhã). A sobra de uma preparação não pode passar do que foi produzido dela no dia.
 
 **Parear um terminal novo (tarefa do técnico)**
 
