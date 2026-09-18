@@ -1,6 +1,7 @@
 package com.suxberger.erp.servidor.acesso.sessao;
 
 import com.suxberger.erp.contrato.acesso.OperadorResumo;
+import com.suxberger.erp.contrato.acesso.Permissao;
 import com.suxberger.erp.contrato.acesso.Sessao;
 import com.suxberger.erp.contrato.erro.CodigoErro;
 import com.suxberger.erp.contrato.ws.SessaoEncerrada;
@@ -16,8 +17,10 @@ import com.suxberger.erp.servidor.plataforma.NotificadorTerminais;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.modulith.events.ApplicationModuleListener;
@@ -60,13 +63,7 @@ public class SessaoService {
 
     public Sessao entrar(UUID terminalId, String pin) {
         Instant agora = relogio.instant();
-        bloqueio.bloqueadoAte(terminalId, agora).ifPresent(ate -> {
-            throw new ErroNegocioException(
-                    CodigoErro.LOGIN_BLOQUEADO,
-                    "Muitas tentativas com PIN errado. Tente de novo em "
-                            + Duration.between(agora, ate).toSeconds()
-                            + " s.");
-        });
+        exigirDesbloqueado(terminalId, agora);
         Optional<Operador> operador = operadores.porPin(pin);
         if (operador.isEmpty()) {
             bloqueio.registrarFalha(terminalId, agora);
@@ -78,6 +75,25 @@ public class SessaoService {
         Instant expiraEm = agora.plus(validade);
         sessoes.abrir(new SessaoAberta(Segredos.hash(token), operador.get().getId(), terminalId, expiraEm), agora);
         return sessao(token, expiraEm, operador.get());
+    }
+
+    /**
+     * Autorização de gerente: o operador dono do PIN, se tiver ao menos uma das permissões. PIN errado conta para o
+     * bloqueio do terminal, como no login.
+     */
+    public UUID autorizar(UUID terminalId, String pin, Set<Permissao> exigidas) {
+        Instant agora = relogio.instant();
+        exigirDesbloqueado(terminalId, agora);
+        Optional<Operador> autorizador = operadores.porPin(pin);
+        if (autorizador.isEmpty()) {
+            bloqueio.registrarFalha(terminalId, agora);
+            throw new ErroNegocioException(CodigoErro.AUTORIZACAO_NEGADA, "PIN do autorizador não reconhecido.");
+        }
+        if (Collections.disjoint(papeis.permissoesDe(autorizador.get().getPapeis()), exigidas)) {
+            throw new ErroNegocioException(
+                    CodigoErro.AUTORIZACAO_NEGADA, "O autorizador não tem permissão para esta ação.");
+        }
+        return autorizador.get().getId();
     }
 
     /** Valida o token do terminal e renova a sessão. Vazio se expirou, foi encerrada ou o operador foi desativado. */
@@ -115,6 +131,16 @@ public class SessaoService {
     @ApplicationModuleListener
     void terminalRevogado(TerminalRevogado evento) {
         sessoes.encerrarDoTerminal(evento.terminalId());
+    }
+
+    private void exigirDesbloqueado(UUID terminalId, Instant agora) {
+        bloqueio.bloqueadoAte(terminalId, agora).ifPresent(ate -> {
+            throw new ErroNegocioException(
+                    CodigoErro.LOGIN_BLOQUEADO,
+                    "Muitas tentativas com PIN errado. Tente de novo em "
+                            + Duration.between(agora, ate).toSeconds()
+                            + " s.");
+        });
     }
 
     /** Renova só depois de passado um minuto, para não escrever a cada requisição. */
