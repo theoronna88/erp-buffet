@@ -17,6 +17,8 @@ import java.util.Set;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionStatus;
@@ -125,8 +127,15 @@ class FiltroIdempotencia extends OncePerRequestFilter {
                 transacoes.rollback(transacao);
             }
             emMemoria.resetBuffer();
+            boolean conflito =
+                    e instanceof OptimisticLockingFailureException || e instanceof DataIntegrityViolationException;
             problemas.escrever(
-                    requisicao, emMemoria, Problemas.de(CodigoErro.ERRO_INTERNO, "Erro interno no servidor."));
+                    requisicao,
+                    emMemoria,
+                    conflito
+                            ? Problemas.de(
+                                    CodigoErro.REGISTRO_ALTERADO, "Os dados mudaram em outra operação. Tente de novo.")
+                            : Problemas.de(CodigoErro.ERRO_INTERNO, "Erro interno no servidor."));
         }
         emMemoria.copyBodyToResponse();
     }

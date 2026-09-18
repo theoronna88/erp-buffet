@@ -51,12 +51,7 @@ public class TerminalService {
     /** Registra o último contato do terminal, no máximo a cada {@link #INTERVALO_REGISTRO_CONTATO}. */
     public void registrarContato(UUID id) {
         Instant agora = relogio.instant();
-        terminais.findById(id).ifPresent(t -> {
-            if (t.getUltimoContatoEm() == null
-                    || t.getUltimoContatoEm().plus(INTERVALO_REGISTRO_CONTATO).isBefore(agora)) {
-                t.registrarContato(agora, Optional.empty());
-            }
-        });
+        terminais.registrarContato(id, agora, agora.minus(INTERVALO_REGISTRO_CONTATO));
     }
 
     Terminal buscar(UUID id) {

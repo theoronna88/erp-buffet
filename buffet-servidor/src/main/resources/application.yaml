@@ -42,3 +42,6 @@ buffet:
   impressao:
     # SIMULADA: os terminais gravam as impressões em arquivos (até a integração das impressoras reais).
     modo: SIMULADA
+  vendas:
+    # Pesagem abaixo disso é recusada (a balança também tem o seu mínimo, na configuração do terminal).
+    peso-minimo-gramas: 20
