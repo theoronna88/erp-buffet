@@ -33,7 +33,16 @@ public enum CodigoErro {
     PAPEL_DE_SISTEMA(422),
     PAPEL_EM_USO(409),
     CONFIGURACAO_INVALIDA(422),
-    IMPRESSORA_EM_USO(409);
+    IMPRESSORA_EM_USO(409),
+
+    // Vendas
+    COMANDA_NAO_ENCONTRADA(404),
+    COMANDA_JA_ABERTA(409),
+    /** Conflito de versão: outra operação alterou a comanda; o terminal recarrega e repete. */
+    COMANDA_ALTERADA(409),
+    COMANDA_NAO_ABERTA(422),
+    PRODUTO_INVALIDO(422),
+    PESO_ABAIXO_DO_MINIMO(422);
 
     private final int statusHttp;
 
