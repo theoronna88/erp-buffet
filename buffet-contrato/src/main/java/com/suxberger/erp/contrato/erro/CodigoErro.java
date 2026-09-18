@@ -15,7 +15,11 @@ public enum CodigoErro {
     METODO_NAO_SUPORTADO(405),
     REGISTRO_ALTERADO(409),
     REGRA_DE_NEGOCIO(422),
-    ERRO_INTERNO(500);
+    ERRO_INTERNO(500),
+
+    // Idempotência (plataforma)
+    CHAVE_IDEMPOTENCIA_AUSENTE(400),
+    CHAVE_IDEMPOTENCIA_REUTILIZADA(422);
 
     private final int statusHttp;
 
