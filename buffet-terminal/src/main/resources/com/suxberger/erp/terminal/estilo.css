@@ -242,3 +242,9 @@
     -fx-text-fill: -color-warning-fg;
     -fx-font-weight: bold;
 }
+
+/* Indicadores do relatório de vendas */
+.valor-grande {
+    -fx-font-size: 20px;
+    -fx-font-weight: bold;
+}

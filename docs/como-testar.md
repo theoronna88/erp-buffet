@@ -68,7 +68,8 @@ Os três já estão pareados (não passam pela tela de instalação). O aplicati
 - Ainda em "Terminais e hardware", o botão "Testar hardware" pede ao terminal escolhido (que precisa estar aberto) uma página de teste, a abertura da gaveta ou a leitura da balança. O terminal executa na hora e o resultado aparece na barra de baixo. A página de teste simulada cai na pasta da impressora (seção 6) e a abertura da gaveta fica registrada no `gaveta.log`.
 - "Cadastros" (PIN 3333): produtos por quilo e unitários, categorias. Produto não se apaga: desative-o e ele some da balança e do caixa.
 - "Operadores e papéis": cadastrar operadores (nome, PIN, papéis) e montar papéis. Ninguém concede o que não tem: o gerente não atribui o papel Suporte, não cria papel com permissão do técnico e não altera o técnico (tente: o servidor recusa).
-- "Relatórios" aparece no menu, mas a tela é da Fase 4 (por enquanto, "em construção").
+- "Relatórios" (PIN 3333 ou 4444): vendas do período (comandas, total, ticket médio, peso, descontos e cancelamentos), por forma de pagamento, por operador e por hora, e as exceções (itens e comandas cancelados, descontos) com quem autorizou. "Exportar CSV…" gera uma planilha que abre direto no Excel. "Imprimir (A4)" manda para a A4 do terminal: no terminal 3 o PDF simulado cai em `~/.erp-buffet/impressoes/A4 Escritório/`.
+- "Aprovações de caixa" (PIN 3333): fechamentos de caixa que não bateram (ver abaixo).
 
 **Parear um terminal novo (tarefa do técnico)**
 
@@ -117,4 +118,3 @@ Na próxima subida do servidor com o perfil `dev`, os dados de exemplo são recr
 
 - Hardware real (Toledo Prix 3, térmicas ESC/POS, A4) ainda não integrado: tudo é simulado.
 - Emissão fiscal desativada: cada comanda fechada gera um registro `NAO_EMITIDO`.
-- A tela de relatórios é da Fase 4.
