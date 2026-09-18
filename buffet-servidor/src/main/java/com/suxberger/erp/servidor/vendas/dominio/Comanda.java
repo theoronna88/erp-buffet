@@ -2,7 +2,9 @@ package com.suxberger.erp.servidor.vendas.dominio;
 
 import com.suxberger.erp.contrato.catalogo.TipoProduto;
 import com.suxberger.erp.contrato.erro.CodigoErro;
+import com.suxberger.erp.contrato.vendas.FormaPagamento;
 import com.suxberger.erp.contrato.vendas.StatusComanda;
+import com.suxberger.erp.contrato.vendas.TipoDocumentoFiscal;
 import com.suxberger.erp.servidor.plataforma.ErroNegocioException;
 import com.suxberger.erp.servidor.plataforma.persistencia.EntidadeBase;
 import jakarta.persistence.CascadeType;
@@ -19,6 +21,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 /**
@@ -51,6 +54,21 @@ public class Comanda extends EntidadeBase {
 
     @Column(nullable = false)
     private Dinheiro desconto = Dinheiro.ZERO;
+
+    private String documentoConsumidor;
+
+    @Enumerated(EnumType.STRING)
+    private TipoDocumentoFiscal tipoDocumentoFiscalSolicitado;
+
+    private Instant canceladaEm;
+    private UUID canceladaPorOperadorId;
+    private UUID cancelamentoAutorizadoPor;
+    private String motivoCancelamento;
+
+    @OneToMany(cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.EAGER)
+    @JoinColumn(name = "comanda_id", nullable = false)
+    @OrderBy("registradoEm")
+    private List<Pagamento> pagamentos = new ArrayList<>();
 
     @OneToMany(cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.EAGER)
     @JoinColumn(name = "comanda_id", nullable = false)
@@ -98,6 +116,131 @@ public class Comanda extends EntidadeBase {
                 ItemComanda.unitario(produto.id(), produto.nome(), produto.preco(), quantidade, autor, quando);
         itens.add(item);
         return item;
+    }
+
+    // ---- caixa (invariantes 4 a 7) ----
+
+    /**
+     * Registra um pagamento. Em dinheiro, {@code valorInformado} é o que o cliente entregou: abate até o restante e o
+     * excedente vira troco. Nas outras formas, não pode passar do restante.
+     */
+    public Pagamento registrarPagamento(FormaPagamento forma, Dinheiro valorInformado, Autor autor, Instant quando) {
+        exigirAberta();
+        if (!valorInformado.positivo()) {
+            throw new ErroNegocioException(CodigoErro.PAGAMENTO_INVALIDO, "Informe um valor maior que zero.");
+        }
+        Dinheiro restante = restante();
+        if (!restante.positivo()) {
+            throw new ErroNegocioException(CodigoErro.PAGAMENTO_INVALIDO, "A comanda já está paga.");
+        }
+        Pagamento pagamento;
+        if (forma == FormaPagamento.DINHEIRO) {
+            Dinheiro aplicado = valorInformado.maiorQue(restante) ? restante : valorInformado;
+            pagamento = new Pagamento(forma, aplicado, valorInformado, autor.operadorId(), quando);
+        } else {
+            if (valorInformado.maiorQue(restante)) {
+                throw new ErroNegocioException(
+                        CodigoErro.PAGAMENTO_INVALIDO,
+                        "Valor maior que o restante (" + restante + "). Troco só existe em dinheiro.");
+            }
+            pagamento = new Pagamento(forma, valorInformado, null, autor.operadorId(), quando);
+        }
+        pagamentos.add(pagamento);
+        return pagamento;
+    }
+
+    public void removerPagamento(UUID pagamentoId) {
+        exigirAberta();
+        if (!pagamentos.removeIf(p -> p.getId().equals(pagamentoId))) {
+            throw new ErroNegocioException(CodigoErro.RECURSO_NAO_ENCONTRADO, "Pagamento não encontrado.");
+        }
+    }
+
+    /** Invariante 6: o desconto não passa do subtotal (a autorização é exigida no endpoint e auditada). */
+    public void aplicarDesconto(Dinheiro valor) {
+        exigirAberta();
+        if (valor.negativo() || valor.maiorQue(subtotal())) {
+            throw new ErroNegocioException(
+                    CodigoErro.DESCONTO_INVALIDO,
+                    "O desconto precisa estar entre zero e o subtotal (" + subtotal() + ").");
+        }
+        Dinheiro anterior = desconto;
+        desconto = valor;
+        if (totalPago().maiorQue(total())) {
+            desconto = anterior;
+            throw new ErroNegocioException(
+                    CodigoErro.DESCONTO_INVALIDO, "Remova pagamentos antes: o total ficaria menor que o já pago.");
+        }
+    }
+
+    /** Invariante 7: exige motivo; o item cancelado sai do total, mas permanece no registro. */
+    public ItemComanda cancelarItem(
+            UUID itemId, String motivo, Autor autor, Optional<UUID> autorizador, Instant quando) {
+        exigirAberta();
+        if (motivo == null || motivo.isBlank()) {
+            throw new ErroNegocioException(CodigoErro.REQUISICAO_INVALIDA, "Informe o motivo do cancelamento.");
+        }
+        ItemComanda item = itens.stream()
+                .filter(i -> i.getId().equals(itemId) && !i.isCancelado())
+                .findFirst()
+                .orElseThrow(() -> new ErroNegocioException(
+                        CodigoErro.RECURSO_NAO_ENCONTRADO, "Item não encontrado ou já cancelado."));
+        if (totalPago().maiorQue(total().menos(item.getValorTotal()))) {
+            throw new ErroNegocioException(
+                    CodigoErro.DESCONTO_INVALIDO,
+                    "Remova pagamentos ou o desconto antes: o total ficaria menor que o já pago.");
+        }
+        item.cancelar(motivo.strip(), autor.operadorId(), autorizador, quando);
+        return item;
+    }
+
+    /** Invariante 4: ao menos um item não cancelado e a conta paga. */
+    public void fechar(
+            Autor autor,
+            Optional<DocumentoConsumidor> documento,
+            Optional<TipoDocumentoFiscal> tipoDocumento,
+            Instant quando) {
+        exigirAberta();
+        if (itens.stream().allMatch(ItemComanda::isCancelado)) {
+            throw new ErroNegocioException(CodigoErro.COMANDA_SEM_ITENS, "A comanda não tem itens.");
+        }
+        if (restante().positivo()) {
+            throw new ErroNegocioException(CodigoErro.PAGAMENTO_INSUFICIENTE, "Falta pagar " + restante() + ".");
+        }
+        documentoConsumidor = documento.map(DocumentoConsumidor::digitos).orElse(null);
+        tipoDocumentoFiscalSolicitado = tipoDocumento.orElse(null);
+        status = StatusComanda.FECHADA;
+        fechadaEm = quando;
+        fechadaPorOperadorId = autor.operadorId();
+        terminalFechamentoId = autor.terminalId();
+    }
+
+    /** Cancela a comanda aberta (com autorização, no endpoint). O número volta a ficar livre. */
+    public void cancelar(String motivo, Autor autor, Optional<UUID> autorizador, Instant quando) {
+        exigirAberta();
+        if (motivo == null || motivo.isBlank()) {
+            throw new ErroNegocioException(CodigoErro.REQUISICAO_INVALIDA, "Informe o motivo do cancelamento.");
+        }
+        status = StatusComanda.CANCELADA;
+        canceladaEm = quando;
+        canceladaPorOperadorId = autor.operadorId();
+        cancelamentoAutorizadoPor = autorizador.orElse(null);
+        motivoCancelamento = motivo.strip();
+    }
+
+    public Dinheiro totalPago() {
+        return pagamentos.stream().map(Pagamento::getValor).reduce(Dinheiro.ZERO, Dinheiro::mais);
+    }
+
+    /** Quanto falta pagar (zero se já pago). */
+    public Dinheiro restante() {
+        Dinheiro falta = total().menos(totalPago());
+        return falta.negativo() ? Dinheiro.ZERO : falta;
+    }
+
+    /** Troco total, só de pagamentos em dinheiro. */
+    public Dinheiro troco() {
+        return pagamentos.stream().map(Pagamento::troco).reduce(Dinheiro.ZERO, Dinheiro::mais);
     }
 
     /** Soma dos itens não cancelados. */
@@ -148,15 +291,31 @@ public class Comanda extends EntidadeBase {
         return Collections.unmodifiableList(itens);
     }
 
-    Instant getFechadaEm() {
-        return fechadaEm;
+    public List<Pagamento> getPagamentos() {
+        return Collections.unmodifiableList(pagamentos);
     }
 
-    UUID getFechadaPorOperadorId() {
-        return fechadaPorOperadorId;
+    public Optional<Instant> getFechadaEm() {
+        return Optional.ofNullable(fechadaEm);
     }
 
-    UUID getTerminalFechamentoId() {
-        return terminalFechamentoId;
+    public Optional<UUID> getFechadaPorOperadorId() {
+        return Optional.ofNullable(fechadaPorOperadorId);
+    }
+
+    public Optional<UUID> getTerminalFechamentoId() {
+        return Optional.ofNullable(terminalFechamentoId);
+    }
+
+    public Optional<String> getDocumentoConsumidor() {
+        return Optional.ofNullable(documentoConsumidor);
+    }
+
+    public Optional<TipoDocumentoFiscal> getTipoDocumentoFiscalSolicitado() {
+        return Optional.ofNullable(tipoDocumentoFiscalSolicitado);
+    }
+
+    public Optional<String> getMotivoCancelamento() {
+        return Optional.ofNullable(motivoCancelamento);
     }
 }
