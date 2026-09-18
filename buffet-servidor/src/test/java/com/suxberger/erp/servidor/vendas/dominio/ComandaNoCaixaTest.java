@@ -13,6 +13,7 @@ import com.suxberger.erp.contrato.erro.CodigoErro;
 import com.suxberger.erp.contrato.vendas.FormaPagamento;
 import com.suxberger.erp.contrato.vendas.StatusComanda;
 import com.suxberger.erp.contrato.vendas.TipoDocumentoFiscal;
+import com.suxberger.erp.servidor.plataforma.ErroNegocioException;
 import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
@@ -20,6 +21,8 @@ import org.junit.jupiter.api.Test;
 
 /** Invariantes 4 a 7 da comanda (pagamento, troco, desconto, cancelamento, fechamento), sem Spring. */
 class ComandaNoCaixaTest {
+
+    private static final UUID SESSAO = UUID.randomUUID();
 
     private Comanda comanda;
     private ItemComanda pesagem;
@@ -43,7 +46,7 @@ class ComandaNoCaixaTest {
         assertThat(comanda.totalPago()).isEqualTo(Dinheiro.de("44.85"));
         assertThat(comanda.restante()).isEqualTo(Dinheiro.ZERO);
 
-        comanda.fechar(AUTOR, Optional.empty(), Optional.empty(), AGORA);
+        comanda.fechar(AUTOR, Optional.empty(), Optional.empty(), SESSAO, AGORA);
 
         assertThat(comanda.getStatus()).isEqualTo(StatusComanda.FECHADA);
         assertThat(comanda.getTerminalFechamentoId()).contains(AUTOR.terminalId());
@@ -59,7 +62,7 @@ class ComandaNoCaixaTest {
     void naoFechaSemPagarTudo() {
         comanda.registrarPagamento(FormaPagamento.DEBITO, Dinheiro.de("40.00"), AUTOR, AGORA);
 
-        assertThatThrownBy(() -> comanda.fechar(AUTOR, Optional.empty(), Optional.empty(), AGORA))
+        assertThatThrownBy(() -> comanda.fechar(AUTOR, Optional.empty(), Optional.empty(), SESSAO, AGORA))
                 .satisfies(codigo(CodigoErro.PAGAMENTO_INSUFICIENTE));
     }
 
@@ -67,7 +70,7 @@ class ComandaNoCaixaTest {
     void naoFechaSemItens() {
         Comanda vazia = Comanda.abrir(11, AUTOR, AGORA);
 
-        assertThatThrownBy(() -> vazia.fechar(AUTOR, Optional.empty(), Optional.empty(), AGORA))
+        assertThatThrownBy(() -> vazia.fechar(AUTOR, Optional.empty(), Optional.empty(), SESSAO, AGORA))
                 .satisfies(codigo(CodigoErro.COMANDA_SEM_ITENS));
     }
 
@@ -129,7 +132,7 @@ class ComandaNoCaixaTest {
     @Test
     void comandaFechadaNaoAceitaNadaInvariante1() {
         comanda.registrarPagamento(FormaPagamento.PIX, Dinheiro.de("44.85"), AUTOR, AGORA);
-        comanda.fechar(AUTOR, Optional.empty(), Optional.empty(), AGORA);
+        comanda.fechar(AUTOR, Optional.empty(), Optional.empty(), SESSAO, AGORA);
 
         assertThatThrownBy(() -> comanda.lancarItem(SUCO, 1, AUTOR, AGORA))
                 .satisfies(codigo(CodigoErro.COMANDA_NAO_ABERTA));
@@ -145,6 +148,7 @@ class ComandaNoCaixaTest {
                 AUTOR,
                 Optional.of(new DocumentoConsumidor("529.982.247-25")),
                 Optional.of(TipoDocumentoFiscal.NOTA_GRANDE),
+                SESSAO,
                 AGORA);
 
         assertThat(comanda.getDocumentoConsumidor()).contains("52998224725");
@@ -171,5 +175,55 @@ class ComandaNoCaixaTest {
 
         assertThat(comanda.getStatus()).isEqualTo(StatusComanda.CANCELADA);
         assertThat(comanda.getMotivoCancelamento()).contains("Cliente desistiu");
+    }
+
+    // ---- invariante 8: reabertura ----
+
+    @Test
+    void reabreNaMesmaSessaoEFecharDeNovoEhOutroFechamento() {
+        comanda.registrarPagamento(FormaPagamento.PIX, Dinheiro.de("44.85"), AUTOR, AGORA);
+        comanda.fechar(AUTOR, Optional.empty(), Optional.empty(), SESSAO, AGORA);
+        assertThat(comanda.getFechamentos()).isEqualTo(1);
+
+        int desfeito = comanda.reabrir("Pagou no débito, não no Pix", SESSAO);
+
+        assertThat(desfeito).isEqualTo(1);
+        assertThat(comanda.getStatus()).isEqualTo(StatusComanda.ABERTA);
+        assertThat(comanda.getFechadaEm()).isEmpty();
+        assertThat(comanda.getPagamentos())
+                .as("pagamentos continuam para corrigir")
+                .hasSize(1);
+
+        comanda.removerPagamento(comanda.getPagamentos().getFirst().getId());
+        comanda.registrarPagamento(FormaPagamento.DEBITO, Dinheiro.de("44.85"), AUTOR, AGORA);
+        comanda.fechar(AUTOR, Optional.empty(), Optional.empty(), SESSAO, AGORA);
+        assertThat(comanda.getFechamentos()).isEqualTo(2);
+    }
+
+    @Test
+    void naoReabreEmOutraSessaoDeCaixa() {
+        comanda.registrarPagamento(FormaPagamento.PIX, Dinheiro.de("44.85"), AUTOR, AGORA);
+        comanda.fechar(AUTOR, Optional.empty(), Optional.empty(), SESSAO, AGORA);
+
+        assertThatThrownBy(() -> comanda.reabrir("Engano", UUID.randomUUID()))
+                .isInstanceOfSatisfying(
+                        ErroNegocioException.class,
+                        e -> assertThat(e.codigo()).isEqualTo(CodigoErro.REABERTURA_FORA_DA_SESSAO));
+        assertThat(comanda.getStatus()).isEqualTo(StatusComanda.FECHADA);
+    }
+
+    @Test
+    void soReabreComandaFechadaEComMotivo() {
+        assertThatThrownBy(() -> comanda.reabrir("Engano", SESSAO))
+                .isInstanceOfSatisfying(
+                        ErroNegocioException.class,
+                        e -> assertThat(e.codigo()).isEqualTo(CodigoErro.COMANDA_NAO_FECHADA));
+
+        comanda.registrarPagamento(FormaPagamento.PIX, Dinheiro.de("44.85"), AUTOR, AGORA);
+        comanda.fechar(AUTOR, Optional.empty(), Optional.empty(), SESSAO, AGORA);
+        assertThatThrownBy(() -> comanda.reabrir(" ", SESSAO))
+                .isInstanceOfSatisfying(
+                        ErroNegocioException.class,
+                        e -> assertThat(e.codigo()).isEqualTo(CodigoErro.REQUISICAO_INVALIDA));
     }
 }

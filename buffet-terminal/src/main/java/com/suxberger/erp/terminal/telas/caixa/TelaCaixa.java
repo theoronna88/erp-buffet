@@ -148,7 +148,10 @@ public class TelaCaixa implements Tela {
         fechar.getStyleClass().add("danger");
         fechar.setOnAction(e ->
                 Dialogos.pedirContagem(Arrays.asList(FormaPagamento.values())).ifPresent(modelo::fecharCaixa));
-        HBox movimentos = new HBox(6, sangria, suprimento, fechar);
+        Button reabrir = new Button("Reabrir comanda…");
+        reabrir.setOnAction(e -> modelo.buscarFechadas(fechadas -> escolherParaReabrir(fechadas)
+                .ifPresent(escolha -> modelo.reabrir(escolha.comanda(), escolha.motivo()))));
+        HBox movimentos = new HBox(6, sangria, suprimento, reabrir, fechar);
         movimentos.visibleProperty().bind(modelo.sessaoCaixaProperty().isNotNull());
         movimentos.managedProperty().bind(movimentos.visibleProperty());
 
@@ -514,5 +517,32 @@ public class TelaCaixa implements Tela {
     @SuppressWarnings("unused")
     private static Map<String, String> nada() {
         return Map.of();
+    }
+
+    private record Reabertura(ComandaResumo comanda, String motivo) {}
+
+    /** Escolha da comanda fechada nesta sessão e o motivo da reabertura. */
+    private static Optional<Reabertura> escolherParaReabrir(List<ComandaResumo> fechadas) {
+        ListView<ComandaResumo> lista = new ListView<>(FXCollections.observableArrayList(fechadas));
+        lista.setCellFactory(l -> celula(c -> "Comanda " + c.numero() + "   " + Formatos.dinheiro(c.total())));
+        lista.setPrefHeight(220);
+        lista.getSelectionModel().selectFirst();
+        TextField motivo = new TextField();
+        motivo.setPromptText("Ex.: forma de pagamento errada (obrigatório)");
+        Label aviso = new Label(
+                "O recebimento é estornado no caixa e a nota desta venda é cancelada. Exige o PIN" + " de um gerente.");
+        aviso.setWrapText(true);
+        VBox conteudo = new VBox(
+                8, new Label("Comandas fechadas nesta sessão de caixa"), lista, new Label("Motivo"), motivo, aviso);
+        conteudo.setPrefWidth(460);
+        javafx.scene.control.Dialog<ButtonType> dialogo = new javafx.scene.control.Dialog<>();
+        dialogo.setTitle("Reabrir comanda");
+        dialogo.setHeaderText("Reabrir comanda");
+        dialogo.getDialogPane().setContent(conteudo);
+        dialogo.getDialogPane().getButtonTypes().addAll(ButtonType.OK, ButtonType.CANCEL);
+        return dialogo.showAndWait()
+                .filter(ButtonType.OK::equals)
+                .filter(b -> lista.getSelectionModel().getSelectedItem() != null)
+                .map(b -> new Reabertura(lista.getSelectionModel().getSelectedItem(), motivo.getText()));
     }
 }

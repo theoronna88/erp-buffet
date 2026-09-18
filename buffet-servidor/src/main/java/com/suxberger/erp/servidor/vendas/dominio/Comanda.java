@@ -51,6 +51,11 @@ public class Comanda extends EntidadeBase {
     private Instant fechadaEm;
     private UUID fechadaPorOperadorId;
     private UUID terminalFechamentoId;
+    private UUID sessaoCaixaFechamentoId;
+
+    /** Quantas vezes a comanda foi fechada (reabrir e fechar de novo gera um novo fechamento). */
+    @Column(nullable = false)
+    private int fechamentos;
 
     @Column(nullable = false)
     private Dinheiro desconto = Dinheiro.ZERO;
@@ -199,6 +204,7 @@ public class Comanda extends EntidadeBase {
             Autor autor,
             Optional<DocumentoConsumidor> documento,
             Optional<TipoDocumentoFiscal> tipoDocumento,
+            UUID sessaoCaixa,
             Instant quando) {
         exigirAberta();
         if (itens.stream().allMatch(ItemComanda::isCancelado)) {
@@ -213,6 +219,36 @@ public class Comanda extends EntidadeBase {
         fechadaEm = quando;
         fechadaPorOperadorId = autor.operadorId();
         terminalFechamentoId = autor.terminalId();
+        sessaoCaixaFechamentoId = sessaoCaixa;
+        fechamentos++;
+    }
+
+    /**
+     * Invariante 8: reabre a comanda fechada (com autorização, no endpoint), só na mesma sessão de caixa em que ela
+     * fechou. Itens e pagamentos continuam; o caixa estorna os recebimentos e o fiscal cancela o documento deste
+     * fechamento. <b>Regra a rever na Fase 7, com documento fiscal emitido.</b>
+     *
+     * @return o número do fechamento desfeito
+     */
+    public int reabrir(String motivo, UUID sessaoCaixaAberta) {
+        if (status != StatusComanda.FECHADA) {
+            throw new ErroNegocioException(
+                    CodigoErro.COMANDA_NAO_FECHADA, "A comanda " + numero + " não está fechada.");
+        }
+        if (motivo == null || motivo.isBlank()) {
+            throw new ErroNegocioException(CodigoErro.REQUISICAO_INVALIDA, "Informe o motivo da reabertura.");
+        }
+        if (!sessaoCaixaAberta.equals(sessaoCaixaFechamentoId)) {
+            throw new ErroNegocioException(
+                    CodigoErro.REABERTURA_FORA_DA_SESSAO,
+                    "A comanda " + numero + " só pode ser reaberta no caixa e na sessão em que foi fechada.");
+        }
+        status = StatusComanda.ABERTA;
+        fechadaEm = null;
+        fechadaPorOperadorId = null;
+        terminalFechamentoId = null;
+        sessaoCaixaFechamentoId = null;
+        return fechamentos;
     }
 
     /** Cancela a comanda aberta (com autorização, no endpoint). O número volta a ficar livre. */
@@ -301,6 +337,14 @@ public class Comanda extends EntidadeBase {
 
     public Optional<UUID> getFechadaPorOperadorId() {
         return Optional.ofNullable(fechadaPorOperadorId);
+    }
+
+    public int getFechamentos() {
+        return fechamentos;
+    }
+
+    public Optional<UUID> getSessaoCaixaFechamentoId() {
+        return Optional.ofNullable(sessaoCaixaFechamentoId);
     }
 
     public Optional<UUID> getTerminalFechamentoId() {

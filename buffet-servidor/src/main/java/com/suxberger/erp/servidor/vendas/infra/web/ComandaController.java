@@ -8,6 +8,7 @@ import com.suxberger.erp.contrato.vendas.LancarItem;
 import com.suxberger.erp.contrato.vendas.LancarPesagem;
 import com.suxberger.erp.servidor.acesso.ExigePermissao;
 import com.suxberger.erp.servidor.plataforma.Idempotente;
+import com.suxberger.erp.servidor.vendas.aplicacao.CaixaNaComanda;
 import com.suxberger.erp.servidor.vendas.aplicacao.LancamentosNaComanda;
 import jakarta.validation.Valid;
 import java.util.List;
@@ -28,9 +29,11 @@ import org.springframework.web.bind.annotation.RestController;
 class ComandaController {
 
     private final LancamentosNaComanda lancamentos;
+    private final CaixaNaComanda caixa;
 
-    ComandaController(LancamentosNaComanda lancamentos) {
+    ComandaController(LancamentosNaComanda lancamentos, CaixaNaComanda caixa) {
         this.lancamentos = lancamentos;
+        this.caixa = caixa;
     }
 
     @PostMapping
@@ -42,6 +45,15 @@ class ComandaController {
     @GetMapping("/abertas")
     List<ComandaResumo> abertas() {
         return lancamentos.abertas().stream().map(MapeadorDeComanda::resumo).toList();
+    }
+
+    /** Comandas fechadas na sessão de caixa aberta deste terminal: as que podem ser reabertas. */
+    @GetMapping("/fechadas-nesta-sessao")
+    @ExigePermissao(Permissao.OPERAR_CAIXA)
+    List<ComandaResumo> fechadasNestaSessao() {
+        return caixa.fechadasNestaSessao().stream()
+                .map(MapeadorDeComanda::resumo)
+                .toList();
     }
 
     @GetMapping("/por-numero/{numero}")

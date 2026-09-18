@@ -38,6 +38,11 @@ class ComandaRepositorioJpa implements ComandaRepositorio {
     }
 
     @Override
+    public List<Comanda> fechadasNaSessao(UUID sessaoCaixa) {
+        return jpa.findBySessaoCaixaFechamentoIdAndStatusOrderByFechadaEmDesc(sessaoCaixa, StatusComanda.FECHADA);
+    }
+
+    @Override
     public void sincronizar() {
         jpa.flush();
     }

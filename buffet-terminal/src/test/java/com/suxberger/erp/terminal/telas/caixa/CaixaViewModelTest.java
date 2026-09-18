@@ -200,6 +200,23 @@ class CaixaViewModelTest {
         }
 
         @Override
+        public List<ComandaResumo> fechadasNestaSessao() {
+            chamadas.add("fechadas");
+            return comanda.status() == StatusComanda.FECHADA
+                    ? List.of(new ComandaResumo(comanda.id(), 42, Instant.now(), 2, comanda.total()))
+                    : List.of();
+        }
+
+        @Override
+        public Comanda reabrir(UUID id, String motivo, Optional<String> autorizador, UUID chave) {
+            chamadas.add("reabrir " + motivo);
+            chaves.add(chave);
+            ultimoAutorizador = autorizador;
+            comanda = comanda(comanda.pagamentos(), BigDecimal.ZERO, StatusComanda.ABERTA);
+            return comanda;
+        }
+
+        @Override
         public Comanda fechar(UUID id, Optional<String> documento, TipoDocumentoFiscal tipo, UUID chave) {
             chamadas.add("fechar " + documento.orElse("-") + " " + tipo);
             comanda = comanda(comanda.pagamentos(), BigDecimal.ZERO, StatusComanda.FECHADA);
@@ -562,6 +579,30 @@ class CaixaViewModelTest {
         modelo.fechamentoDecidido(sessao, DecisaoFechamentoCaixa.APROVADO);
 
         assertThat(saida.saidas).containsExactly("relatorio Carla");
+    }
+
+    @Test
+    void reabreComandaFechadaComPinDoGerenteEAMostraParaCorrigir() {
+        List<List<ComandaResumo>> oferecidas = new ArrayList<>();
+        modelo.buscarFechadas(oferecidas::add);
+        assertThat(oferecidas).as("nada fechado ainda").isEmpty();
+        assertThat(modelo.mensagemProperty().get()).contains("Nenhuma comanda fechada");
+
+        servico.comanda = comanda(servico.comanda.pagamentos(), BigDecimal.ZERO, StatusComanda.FECHADA);
+        modelo.buscarFechadas(oferecidas::add);
+        ComandaResumo fechada = oferecidas.getFirst().getFirst();
+
+        modelo.reabrir(fechada, " ");
+        assertThat(servico.chamadas).doesNotContain("reabrir  ");
+        assertThat(modelo.mensagemProperty().get()).isEqualTo("Informe o motivo da reabertura.");
+
+        modelo.reabrir(fechada, "Pagou no débito");
+
+        assertThat(pinsPedidos).containsExactly("Reabrir a comanda 42");
+        assertThat(servico.ultimoAutorizador).contains("9999");
+        assertThat(servico.chamadas).contains("reabrir Pagou no débito");
+        assertThat(modelo.comandaProperty().get().status()).isEqualTo(StatusComanda.ABERTA);
+        assertThat(modelo.mensagemProperty().get()).contains("reaberta");
     }
 
     @Test

@@ -59,7 +59,8 @@ Os três já estão pareados (não passam pela tela de instalação). O aplicati
 4. Opcional: CPF/CNPJ na nota e "Nota grande" (só ficam gravados; a parte fiscal vem depois).
 5. **F12** fecha: o comprovante é "impresso" e, se houve dinheiro, a gaveta "abre". O número da comanda volta a ficar livre.
 6. Teste as ações restritas com o operador Caixa: "Cancelar item selecionado", "Desconto…", "Cancelar comanda…" e "Sangria" pedem o PIN de um gerente (3333).
-7. "Fechar caixa" pede a contagem por forma de pagamento e imprime o relatório esperado × contado.
+7. "Reabrir comanda…" lista as comandas fechadas nesta sessão de caixa; com o motivo e o PIN do gerente, a comanda volta para a tela, o recebimento é estornado no caixa e o documento fiscal daquela venda fica cancelado. Corrija (por exemplo, troque a forma de pagamento) e feche de novo. Só funciona na mesma sessão de caixa e se o número não tiver sido usado por outra comanda nesse meio-tempo.
+8. "Fechar caixa" pede a contagem por forma de pagamento e imprime o relatório esperado × contado.
 
 **Terminal 3 (Gerência), PIN 3333 ou 4444** — menu com os módulos liberados.
 
@@ -116,4 +117,3 @@ Na próxima subida do servidor com o perfil `dev`, os dados de exemplo são recr
 - Hardware real (Toledo Prix 3, térmicas ESC/POS, A4) ainda não integrado: tudo é simulado.
 - Emissão fiscal desativada: cada comanda fechada gera um registro `NAO_EMITIDO`.
 - A tela de relatórios é da Fase 4.
-- Reabertura de comanda fechada é da Fase 4.

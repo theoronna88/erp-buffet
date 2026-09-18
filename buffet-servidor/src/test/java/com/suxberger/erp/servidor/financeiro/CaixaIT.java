@@ -22,6 +22,7 @@ import com.suxberger.erp.contrato.financeiro.ValorPorForma;
 import com.suxberger.erp.contrato.vendas.AplicarDesconto;
 import com.suxberger.erp.contrato.vendas.Cancelamento;
 import com.suxberger.erp.contrato.vendas.Comanda;
+import com.suxberger.erp.contrato.vendas.ComandaResumo;
 import com.suxberger.erp.contrato.vendas.FecharComanda;
 import com.suxberger.erp.contrato.vendas.FormaPagamento;
 import com.suxberger.erp.contrato.vendas.LancarItem;
@@ -409,6 +410,59 @@ class CaixaIT {
     }
 
     @Test
+    void reabrirComAutorizacaoEstornaNoCaixaEFecharDeNovoRegistraOutraVez() {
+        SessaoCaixa sessao = abrirCaixa("100.00");
+        int numero = numeroLivre();
+        Comanda comanda = comandaDe44e85(numero);
+        pagar(comanda.id(), FormaPagamento.PIX, "44.85");
+        fechar(comanda.id(), UUID.randomUUID(), new FecharComanda(null, null));
+        Aguardar.ate("venda no caixa", () -> sessaoAtual().comandasFechadas() == 1);
+
+        List<ComandaResumo> fechadas = json.readValue(
+                cliente.get("/api/v1/comandas/fechadas-nesta-sessao", caixa.cabecalhos())
+                        .body(),
+                new TypeReference<List<ComandaResumo>>() {});
+        assertThat(fechadas).extracting(ComandaResumo::id).contains(comanda.id());
+
+        assertThat(codigo(reabrir(comanda.id(), caixa))).isEqualTo("SEM_PERMISSAO");
+
+        HttpResponse<String> reaberta = reabrir(comanda.id(), caixa.withAutorizador(gerente.pin()));
+        assertThat(reaberta.statusCode()).as(reaberta.body()).isEqualTo(200);
+        assertThat(json.readValue(reaberta.body(), Comanda.class).status()).isEqualTo(StatusComanda.ABERTA);
+
+        Aguardar.ate("estorno no caixa", () -> sessaoAtual().comandasFechadas() == 0);
+        assertThat(resumo(sessaoAtual(), FormaPagamento.PIX).vendas()).isEqualByComparingTo("0");
+
+        HttpResponse<String> deNovo = fechar(comanda.id(), UUID.randomUUID(), new FecharComanda(null, null));
+        assertThat(deNovo.statusCode()).as(deNovo.body()).isEqualTo(200);
+        Aguardar.ate("venda de novo no caixa", () -> sessaoAtual().comandasFechadas() == 1);
+        assertThat(resumo(sessaoAtual(), FormaPagamento.PIX).vendas()).isEqualByComparingTo("44.85");
+        assertThat(sessaoAtual().id()).isEqualTo(sessao.id());
+
+        long auditada = jdbc.sql("SELECT count(*) FROM plataforma_auditoria WHERE acao = 'REABRIR_COMANDA'"
+                        + " AND entidade_id = :id AND autorizador_id = :gerente")
+                .param("id", comanda.id())
+                .param("gerente", gerente.id())
+                .query(Long.class)
+                .single();
+        assertThat(auditada).isEqualTo(1);
+    }
+
+    @Test
+    void naoReabreSeONumeroJaFoiUsadoPorOutraComanda() {
+        abrirCaixa("100.00");
+        int numero = numeroLivre();
+        Comanda comanda = comandaDe44e85(numero);
+        pagar(comanda.id(), FormaPagamento.PIX, "44.85");
+        fechar(comanda.id(), UUID.randomUUID(), new FecharComanda(null, null));
+        assertThat(pesar(numero, 300).statusCode()).isEqualTo(201);
+
+        HttpResponse<String> resposta = reabrir(comanda.id(), caixa.withAutorizador(gerente.pin()));
+
+        assertThat(codigo(resposta)).isEqualTo("COMANDA_JA_ABERTA");
+    }
+
+    @Test
     void segundaAberturaNoMesmoTerminalEhRecusada() {
         abrirCaixa("0.00");
 
@@ -525,6 +579,14 @@ class CaixaIT {
                 "/api/v1/caixa/sessoes/" + sessao + "/aprovacao",
                 json.writeValueAsString(decisao),
                 terminal.cabecalhos());
+    }
+
+    private HttpResponse<String> reabrir(UUID comanda, TerminalDeTeste terminal) {
+        return cliente.post(
+                "/api/v1/comandas/" + comanda + "/reabertura",
+                json.writeValueAsString(new Cancelamento("Forma de pagamento errada")),
+                terminal.cabecalhosCom(
+                        Cabecalhos.IDEMPOTENCY_KEY, UUID.randomUUID().toString()));
     }
 
     private long movimentosDaComanda(UUID comanda) {

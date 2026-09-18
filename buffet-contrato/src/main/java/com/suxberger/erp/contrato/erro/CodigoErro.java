@@ -53,6 +53,9 @@ public enum CodigoErro {
     COMANDA_SEM_ITENS(422),
     PAGAMENTO_INSUFICIENTE(422),
     DOCUMENTO_CONSUMIDOR_INVALIDO(422),
+    COMANDA_NAO_FECHADA(422),
+    /** Invariante 8: só se reabre a comanda na mesma sessão de caixa em que ela foi fechada. */
+    REABERTURA_FORA_DA_SESSAO(422),
 
     // Financeiro
     CAIXA_FECHADO(422),

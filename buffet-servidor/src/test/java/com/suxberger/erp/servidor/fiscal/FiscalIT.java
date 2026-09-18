@@ -6,6 +6,7 @@ import com.suxberger.erp.contrato.vendas.FormaPagamento;
 import com.suxberger.erp.servidor.suporte.Aguardar;
 import com.suxberger.erp.servidor.suporte.TesteDeIntegracao;
 import com.suxberger.erp.servidor.vendas.ComandaFechada;
+import com.suxberger.erp.servidor.vendas.ComandaReaberta;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
@@ -47,6 +48,68 @@ class FiscalIT {
         Aguardar.ate("sem segundo documento", () -> contar(evento.comandaId()) == 1);
     }
 
+    @Test
+    void reaberturaCancelaODocumentoDoFechamentoEONovoFechamentoTemOutro() {
+        ComandaFechada primeiro = evento(sessaoDeCaixa(), null);
+        transacao.executeWithoutResult(s -> eventos.publishEvent(primeiro));
+        Aguardar.ate("documento do 1º fechamento", () -> contar(primeiro.comandaId()) == 1);
+
+        transacao.executeWithoutResult(s -> eventos.publishEvent(reaberta(primeiro)));
+        Aguardar.ate("documento cancelado", () -> "CANCELADO".equals(status(primeiro.comandaId(), 1)));
+
+        ComandaFechada segundo = new ComandaFechada(
+                primeiro.comandaId(),
+                primeiro.numero(),
+                2,
+                primeiro.terminalId(),
+                primeiro.operadorId(),
+                primeiro.sessaoCaixaId(),
+                Instant.now(),
+                primeiro.total(),
+                BigDecimal.ZERO,
+                primeiro.recebimentos(),
+                null,
+                null);
+        transacao.executeWithoutResult(s -> eventos.publishEvent(segundo));
+        Aguardar.ate("documento do 2º fechamento", () -> "NAO_EMITIDO".equals(status(primeiro.comandaId(), 2)));
+        assertThat(status(primeiro.comandaId(), 1)).isEqualTo("CANCELADO");
+    }
+
+    @Test
+    void reaberturaQueChegaAntesDoFechamentoImpedeAEmissao() {
+        ComandaFechada fechamento = evento(sessaoDeCaixa(), null);
+
+        transacao.executeWithoutResult(s -> eventos.publishEvent(reaberta(fechamento)));
+        Aguardar.ate("documento cancelado", () -> "CANCELADO".equals(status(fechamento.comandaId(), 1)));
+        transacao.executeWithoutResult(s -> eventos.publishEvent(fechamento));
+
+        Aguardar.ate(
+                "continua um só, cancelado",
+                () -> contar(fechamento.comandaId()) == 1 && "CANCELADO".equals(status(fechamento.comandaId(), 1)));
+    }
+
+    private static ComandaReaberta reaberta(ComandaFechada fechada) {
+        return new ComandaReaberta(
+                fechada.comandaId(),
+                fechada.numero(),
+                fechada.fechamento(),
+                fechada.sessaoCaixaId(),
+                fechada.operadorId(),
+                Instant.now(),
+                fechada.total(),
+                fechada.recebimentos(),
+                "Forma de pagamento errada");
+    }
+
+    private String status(UUID comanda, int fechamento) {
+        return jdbc.sql("SELECT status FROM fiscal_documento WHERE comanda_id = :id AND fechamento = :f")
+                .param("id", comanda)
+                .param("f", fechamento)
+                .query(String.class)
+                .optional()
+                .orElse(null);
+    }
+
     private long contar(UUID comanda) {
         return jdbc.sql("SELECT count(*) FROM fiscal_documento WHERE comanda_id = :id")
                 .param("id", comanda)
@@ -69,6 +132,7 @@ class FiscalIT {
         return new ComandaFechada(
                 UUID.randomUUID(),
                 77,
+                1,
                 UUID.randomUUID(),
                 UUID.randomUUID(),
                 sessao,

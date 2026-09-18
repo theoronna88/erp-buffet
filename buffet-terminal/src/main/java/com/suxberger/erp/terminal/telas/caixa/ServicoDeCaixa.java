@@ -62,5 +62,10 @@ public interface ServicoDeCaixa {
 
     Comanda fechar(UUID comanda, Optional<String> documento, TipoDocumentoFiscal tipo, UUID chave);
 
+    /** Comandas fechadas na sessão de caixa aberta deste terminal (as que podem ser reabertas). */
+    List<ComandaResumo> fechadasNestaSessao();
+
+    Comanda reabrir(UUID comanda, String motivo, Optional<String> autorizador, UUID chave);
+
     List<Produto> produtosAtivos();
 }

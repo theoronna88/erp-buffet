@@ -15,6 +15,9 @@ public interface ComandaRepositorio {
 
     List<Comanda> abertas();
 
+    /** Comandas fechadas na sessão de caixa (as que ainda podem ser reabertas), da mais recente à mais antiga. */
+    List<Comanda> fechadasNaSessao(UUID sessaoCaixa);
+
     /**
      * Grava agora as alterações pendentes. Conflitos (versão, número já aberto) aparecem aqui, dentro do caso de
      * uso, em vez de só no commit.

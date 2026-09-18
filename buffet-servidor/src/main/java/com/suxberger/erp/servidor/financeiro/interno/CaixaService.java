@@ -16,6 +16,7 @@ import com.suxberger.erp.servidor.plataforma.Auditoria;
 import com.suxberger.erp.servidor.plataforma.ErroNegocioException;
 import com.suxberger.erp.servidor.vendas.CaixaDoTerminal;
 import com.suxberger.erp.servidor.vendas.ComandaFechada;
+import com.suxberger.erp.servidor.vendas.ComandaReaberta;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.util.ArrayList;
@@ -140,6 +141,7 @@ class CaixaService implements CaixaDoTerminal {
                 FormaPagamento.DINHEIRO,
                 valor,
                 null,
+                null,
                 motivo,
                 operador(),
                 relogio.instant());
@@ -159,6 +161,7 @@ class CaixaService implements CaixaDoTerminal {
                 TipoMovimento.SUPRIMENTO,
                 FormaPagamento.DINHEIRO,
                 valor,
+                null,
                 null,
                 motivo,
                 operador(),
@@ -257,9 +260,27 @@ class CaixaService implements CaixaDoTerminal {
                     recebimento.forma(),
                     recebimento.valor(),
                     evento.comandaId(),
+                    evento.fechamento(),
                     null,
                     evento.operadorId(),
                     evento.fechadaEm());
+        }
+    }
+
+    /** Estorna os recebimentos do fechamento desfeito pela reabertura, na mesma sessão. Idempotente. */
+    @ApplicationModuleListener
+    void comandaReaberta(ComandaReaberta evento) {
+        for (ComandaFechada.Recebimento recebimento : evento.recebimentos()) {
+            movimentos.registrar(
+                    evento.sessaoCaixaId(),
+                    TipoMovimento.ESTORNO,
+                    recebimento.forma(),
+                    recebimento.valor(),
+                    evento.comandaId(),
+                    evento.fechamento(),
+                    "Reabertura da comanda " + evento.numero() + ": " + evento.motivo(),
+                    evento.operadorId(),
+                    evento.reabertaEm());
         }
     }
 
@@ -352,7 +373,8 @@ class CaixaService implements CaixaDoTerminal {
             switch (total.tipo()) {
                 case VENDA -> valores[0] = valores[0].add(total.valor());
                 case SUPRIMENTO -> valores[1] = valores[1].add(total.valor());
-                case SANGRIA, ESTORNO -> valores[2] = valores[2].add(total.valor());
+                case ESTORNO -> valores[0] = valores[0].subtract(total.valor());
+                case SANGRIA -> valores[2] = valores[2].add(total.valor());
             }
         }
         return porForma.entrySet().stream()

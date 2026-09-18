@@ -15,8 +15,12 @@ import java.util.UUID;
 @Table(name = "fiscal_documento")
 class DocumentoFiscal extends EntidadeBase {
 
-    @Column(nullable = false, unique = true)
+    @Column(nullable = false)
     private UUID comandaId;
+
+    /** Qual fechamento da comanda (a reabertura desfaz um fechamento e o próximo tem outro documento). */
+    @Column(nullable = false)
+    private int fechamento;
 
     @Column(nullable = false)
     private int numeroComanda;

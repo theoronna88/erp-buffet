@@ -9,11 +9,12 @@ import java.util.UUID;
 
 /**
  * Evento público: comanda fechada no caixa. Consumido pelo financeiro (recebimentos na sessão de caixa) e pelo
- * fiscal (emissão). Publicado pelo registro de eventos do Spring Modulith: não se perde se o servidor cair.
+ * fiscal (emissão). {@code fechamento} numera os fechamentos da mesma comanda (reaberta e fechada de novo). Publicado pelo registro de eventos do Spring Modulith: não se perde se o servidor cair.
  */
 public record ComandaFechada(
         UUID comandaId,
         int numero,
+        int fechamento,
         UUID terminalId,
         UUID operadorId,
         UUID sessaoCaixaId,

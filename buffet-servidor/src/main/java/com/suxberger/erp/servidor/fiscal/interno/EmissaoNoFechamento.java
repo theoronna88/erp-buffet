@@ -7,6 +7,7 @@ import com.suxberger.erp.servidor.fiscal.StatusDocumentoFiscal;
 import com.suxberger.erp.servidor.fiscal.TipoDocumentoFiscal;
 import com.suxberger.erp.servidor.plataforma.Uuids;
 import com.suxberger.erp.servidor.vendas.ComandaFechada;
+import com.suxberger.erp.servidor.vendas.ComandaReaberta;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.modulith.events.ApplicationModuleListener;
@@ -38,15 +39,17 @@ class EmissaoNoFechamento {
         int criados = documentos.criarPendente(
                 Uuids.novo(),
                 evento.comandaId(),
+                evento.fechamento(),
                 evento.numero(),
                 tipo.name(),
                 evento.documentoConsumidor(),
                 evento.total());
         if (criados == 0) {
-            return; // evento reenviado: o documento desta comanda já existe
+            return; // evento reenviado, ou fechamento já desfeito pela reabertura: o documento já existe
         }
-        DocumentoFiscal documento =
-                documentos.findByComandaId(evento.comandaId()).orElseThrow();
+        DocumentoFiscal documento = documentos
+                .findByComandaIdAndFechamento(evento.comandaId(), evento.fechamento())
+                .orElseThrow();
         try {
             ResultadoEmissao resultado = emissor.emitir(new SolicitacaoEmissao(
                     documento.getId(),
@@ -61,5 +64,26 @@ class EmissaoNoFechamento {
             log.error("Falha na emissão fiscal da comanda {}; fica pendente", evento.numero(), e);
             documento.registrar(StatusDocumentoFiscal.PENDENTE, "Falha na emissão: " + e.getMessage());
         }
+    }
+
+    /**
+     * Reabertura (invariante 8): cancela o documento do fechamento desfeito. Se a reabertura chegar antes do
+     * fechamento, cria o documento já cancelado e o fechamento não emite nada. <b>Com documento autorizado, o
+     * cancelamento na SEFAZ é da Fase 7.</b>
+     */
+    @ApplicationModuleListener
+    void comandaReaberta(ComandaReaberta evento) {
+        documentos.criarPendente(
+                Uuids.novo(),
+                evento.comandaId(),
+                evento.fechamento(),
+                evento.numero(),
+                TipoDocumentoFiscal.CUPOM_NFCE.name(),
+                null,
+                evento.total());
+        DocumentoFiscal documento = documentos
+                .findByComandaIdAndFechamento(evento.comandaId(), evento.fechamento())
+                .orElseThrow();
+        documento.registrar(StatusDocumentoFiscal.CANCELADO, "Comanda reaberta: " + evento.motivo());
     }
 }

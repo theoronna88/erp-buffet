@@ -522,6 +522,52 @@ public class CaixaViewModel {
                         this::falhou));
     }
 
+    /** Comandas fechadas nesta sessão de caixa, para escolher qual reabrir. */
+    public void buscarFechadas(java.util.function.Consumer<List<ComandaResumo>> quandoChegar) {
+        if (!caixaAberto()) {
+            return;
+        }
+        tarefas.executar(
+                servico::fechadasNestaSessao,
+                lista -> {
+                    if (lista.isEmpty()) {
+                        informar("Nenhuma comanda fechada nesta sessão de caixa.");
+                    } else {
+                        quandoChegar.accept(lista);
+                    }
+                },
+                this::falhou);
+    }
+
+    /**
+     * Reabre a comanda fechada nesta sessão (invariante 8), com o PIN de um gerente se o operador não tiver a
+     * permissão. O caixa estorna o recebimento; a comanda volta para a tela para ser corrigida e fechada de novo.
+     */
+    public void reabrir(ComandaResumo fechada, String motivo) {
+        if (!caixaAberto()) {
+            return;
+        }
+        if (motivo == null || motivo.isBlank()) {
+            erro("Informe o motivo da reabertura.");
+            return;
+        }
+        UUID chave = novaChave.get();
+        autorizar(Permissao.REABRIR_COMANDA, "Reabrir a comanda " + fechada.numero())
+                .ifPresent(autorizador -> tarefas.executar(
+                        () -> resiliente.executar(
+                                () -> servico.reabrir(fechada.id(), motivo.strip(), autorizador, chave)),
+                        reaberta -> {
+                            comanda.set(reaberta);
+                            sucesso("Comanda " + reaberta.numero()
+                                    + " reaberta. O recebimento foi estornado; corrija e feche de novo.");
+                            tarefas.executar(
+                                    servico::abertas,
+                                    (List<ComandaResumo> lista) -> abertas.setAll(lista),
+                                    this::falhou);
+                        },
+                        this::falhou));
+    }
+
     public void imprimirConferencia() {
         Comanda atual = exigirComanda();
         if (atual == null) {

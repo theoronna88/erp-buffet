@@ -182,6 +182,21 @@ public class ServicoDeCaixaHttp implements ServicoDeCaixa {
     }
 
     @Override
+    public List<ComandaResumo> fechadasNestaSessao() {
+        return api.get("/api/v1/comandas/fechadas-nesta-sessao", new TypeReference<List<ComandaResumo>>() {});
+    }
+
+    @Override
+    public Comanda reabrir(UUID comanda, String motivo, Optional<String> autorizador, UUID chave) {
+        return api.post(
+                "/api/v1/comandas/" + comanda + "/reabertura",
+                new Cancelamento(motivo),
+                Comanda.class,
+                Optional.of(chave),
+                comAutorizador(autorizador));
+    }
+
+    @Override
     public Comanda fechar(UUID comanda, Optional<String> documento, TipoDocumentoFiscal tipo, UUID chave) {
         return api.post(
                 "/api/v1/comandas/" + comanda + "/fechamento",

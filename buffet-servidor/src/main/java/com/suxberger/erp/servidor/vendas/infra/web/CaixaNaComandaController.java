@@ -72,6 +72,14 @@ class CaixaNaComandaController {
                 Optional.ofNullable(fechamento.tipoDocumentoFiscal())));
     }
 
+    /** Invariante 8: reabre a comanda fechada nesta sessão de caixa, com autorização de gerente. */
+    @PostMapping("/reabertura")
+    @Idempotente
+    @ExigePermissao(value = Permissao.REABRIR_COMANDA, permiteAutorizacao = true)
+    Comanda reabrir(@PathVariable UUID id, @Valid @RequestBody Cancelamento reabertura) {
+        return MapeadorDeComanda.paraDto(caixa.reabrir(id, reabertura.motivo()));
+    }
+
     @PostMapping("/cancelamento")
     @ExigePermissao(value = Permissao.CANCELAR_COMANDA, permiteAutorizacao = true)
     Comanda cancelar(@PathVariable UUID id, @Valid @RequestBody Cancelamento cancelamento) {
