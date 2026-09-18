@@ -10,6 +10,7 @@
     <artifactId>buffet-terminal</artifactId>
     <name>buffet-terminal</name>
     <description>Aplicativo JavaFX do terminal: cliente puro do servidor, sem regra de negócio.</description>
+
     <dependencies>
         <dependency>
             <groupId>com.suxberger</groupId>
@@ -19,6 +20,27 @@
             <groupId>com.suxberger</groupId>
             <artifactId>buffet-hardware</artifactId>
         </dependency>
+        <dependency>
+            <groupId>org.openjfx</groupId>
+            <artifactId>javafx-controls</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>io.github.mkpaz</groupId>
+            <artifactId>atlantafx-base</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>tools.jackson.core</groupId>
+            <artifactId>jackson-databind</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.slf4j</groupId>
+            <artifactId>slf4j-api</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>ch.qos.logback</groupId>
+            <artifactId>logback-classic</artifactId>
+        </dependency>
+
         <dependency>
             <groupId>org.junit.jupiter</groupId>
             <artifactId>junit-jupiter</artifactId>
@@ -30,4 +52,18 @@
             <scope>test</scope>
         </dependency>
     </dependencies>
+
+    <build>
+        <plugins>
+            <!-- Desenvolvimento: ver os comandos do terminal no CLAUDE.md -->
+            <plugin>
+                <groupId>org.codehaus.mojo</groupId>
+                <artifactId>exec-maven-plugin</artifactId>
+                <version>${exec-maven-plugin.version}</version>
+                <configuration>
+                    <mainClass>com.suxberger.erp.terminal.Principal</mainClass>
+                </configuration>
+            </plugin>
+        </plugins>
+    </build>
 </project>

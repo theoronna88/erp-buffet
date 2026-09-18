@@ -1,0 +1,51 @@
+/* Interface para toque e teclado: fontes e alvos grandes (seção 11.5 do plano). */
+.root {
+    -fx-font-size: 16px;
+}
+
+.barra-superior {
+    -fx-padding: 8 16 8 16;
+    -fx-spacing: 16;
+    -fx-background-color: -color-bg-subtle;
+    -fx-border-color: transparent transparent -color-border-default transparent;
+}
+
+.titulo-app {
+    -fx-font-size: 18px;
+    -fx-font-weight: bold;
+}
+
+.estado-conexao {
+    -fx-padding: 4 12 4 12;
+    -fx-background-radius: 12;
+    -fx-font-weight: bold;
+}
+
+.estado-conexao.conectado {
+    -fx-background-color: -color-success-muted;
+    -fx-text-fill: -color-success-fg;
+}
+
+.estado-conexao.desconectado {
+    -fx-background-color: -color-danger-muted;
+    -fx-text-fill: -color-danger-fg;
+}
+
+.mensagem-central {
+    -fx-font-size: 24px;
+}
+
+.bloqueio {
+    -fx-background-color: rgba(0, 0, 0, 0.75);
+}
+
+.bloqueio .titulo {
+    -fx-font-size: 32px;
+    -fx-font-weight: bold;
+    -fx-text-fill: white;
+}
+
+.bloqueio .detalhe {
+    -fx-font-size: 18px;
+    -fx-text-fill: #dddddd;
+}

@@ -29,7 +29,13 @@ Os dois estão no `.gitignore` e não devem ser commitados nem movidos para `doc
 docker compose -f infra/docker-compose.dev.yml up -d --wait
 ./mvnw -pl buffet-servidor -am spring-boot:run -Dspring-boot.run.profiles=dev
 curl localhost:8080/actuator/health
+
+# Terminal (JavaFX); várias instâncias na mesma máquina com arquivos de configuração diferentes
+./mvnw -q install -DskipTests
+./mvnw -pl buffet-terminal exec:java -Dexec.args="--config=terminal-dev-1.properties"
 ```
+
+Logs do terminal: `~/.erp-buffet/logs/` (Windows: `%PROGRAMDATA%\ErpBuffet\logs`).
 
 ## Banco
 
