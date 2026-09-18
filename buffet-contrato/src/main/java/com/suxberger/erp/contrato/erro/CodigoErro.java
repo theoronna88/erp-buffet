@@ -31,6 +31,7 @@ public enum CodigoErro {
     PIN_EM_USO(409),
     NOME_EM_USO(409),
     PAPEL_DE_SISTEMA(422),
+    PAPEL_EM_USO(409),
     CONFIGURACAO_INVALIDA(422);
 
     private final int statusHttp;
