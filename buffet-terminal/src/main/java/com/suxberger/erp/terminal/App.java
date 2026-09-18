@@ -1,16 +1,22 @@
 package com.suxberger.erp.terminal;
 
 import atlantafx.base.theme.PrimerLight;
+import com.suxberger.erp.contrato.ws.MensagemWs;
 import com.suxberger.erp.terminal.api.ClienteApi;
-import com.suxberger.erp.terminal.api.ObservadorDeConexao;
+import com.suxberger.erp.terminal.api.ClienteWs;
+import com.suxberger.erp.terminal.conexao.ConectorServidor;
+import com.suxberger.erp.terminal.conexao.EstadoConexao;
+import com.suxberger.erp.terminal.conexao.MonitorConexao;
 import com.suxberger.erp.terminal.config.ArquivoDeConfiguracao;
 import com.suxberger.erp.terminal.config.ConfiguracaoTerminal;
 import com.suxberger.erp.terminal.navegacao.JanelaPrincipal;
+import com.suxberger.erp.terminal.telas.comum.TelaReconexao;
 import java.nio.file.Path;
 import java.util.Map;
 import java.util.Optional;
-import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
 import javafx.application.Application;
 import javafx.application.Platform;
 import javafx.scene.Scene;
@@ -24,7 +30,11 @@ public class App extends Application {
 
     private static final Logger log = LoggerFactory.getLogger(App.class);
 
-    private final ExecutorService tarefas = Executors.newVirtualThreadPerTaskExecutor();
+    private final ScheduledExecutorService agendador = Executors.newSingleThreadScheduledExecutor(r -> {
+        Thread thread = new Thread(r, "reconexao");
+        thread.setDaemon(true);
+        return thread;
+    });
 
     @Override
     public void start(Stage palco) {
@@ -49,29 +59,47 @@ public class App extends Application {
             janela.mostrarMensagem("Configuração não encontrada em " + arquivo);
             return;
         }
+        conectar(configuracao.get(), janela);
+    }
 
+    private void conectar(ConfiguracaoTerminal configuracao, JanelaPrincipal janela) {
         JsonMapper json = JsonMapper.builder().build();
-        ClienteApi api = new ClienteApi(configuracao.get().servidor(), json, Map::of, ObservadorDeConexao.NENHUM);
-        janela.mostrarNomeTerminal(configuracao.get().servidor().toString());
-        janela.mostrarMensagem("Conectando a " + api.servidor() + "…");
-        tarefas.submit(() -> {
-            boolean conectado;
-            try {
-                conectado = api.saudavel();
-            } catch (RuntimeException e) {
-                conectado = false;
+        MonitorConexao monitor = new MonitorConexao(
+                (tarefa, atraso) -> agendador.schedule(tarefa, atraso.toMillis(), TimeUnit.MILLISECONDS),
+                Platform::runLater);
+        ClienteApi api = new ClienteApi(configuracao.servidor(), json, Map::of, monitor);
+        ClienteWs ws = new ClienteWs(configuracao.enderecoWebSocket(), json, Map::of, new ClienteWs.Ouvinte() {
+            @Override
+            public void mensagem(MensagemWs mensagem) {
+                log.debug("Notificação recebida: {}", mensagem.tipo());
             }
-            log.info("Servidor {}: {}", api.servidor(), conectado ? "conectado" : "indisponível");
-            boolean resultado = conectado;
-            Platform.runLater(() -> {
-                janela.conectadoProperty().set(resultado);
-                janela.mostrarMensagem(resultado ? "Conectado ao servidor." : "Servidor indisponível.");
-            });
+
+            @Override
+            public void desconectado(Throwable causa) {
+                monitor.perdeuConexao(causa);
+            }
         });
+        monitor.definirConector(new ConectorServidor(api, ws));
+
+        TelaReconexao reconexao = new TelaReconexao(monitor);
+        monitor.estadoProperty().addListener((obs, antes, agora) -> {
+            if (agora == EstadoConexao.CONECTADO) {
+                janela.desbloquear();
+            } else {
+                janela.bloquear(reconexao);
+            }
+        });
+        janela.conectadoProperty().bind(monitor.estadoProperty().isEqualTo(EstadoConexao.CONECTADO));
+        janela.mostrarNomeTerminal(configuracao.servidor().toString());
+        janela.bloquear(reconexao);
+
+        // Ao (re)conectar, o estado em memória é descartado e a tela recarregada do servidor.
+        monitor.aoConectar(() -> janela.mostrarMensagem("Conectado ao servidor " + configuracao.servidor() + "."));
+        monitor.iniciar();
     }
 
     @Override
     public void stop() {
-        tarefas.shutdownNow();
+        agendador.shutdownNow();
     }
 }
