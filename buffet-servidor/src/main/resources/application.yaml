@@ -1,5 +1,9 @@
 # Configuração base (produção). Nada aqui depende do sistema operacional:
 # banco, caminhos e credenciais vêm de variáveis de ambiente.
+server:
+  # Porta em que os terminais se conectam; definida na instalação do servidor (padrão 8080).
+  port: ${BUFFET_PORTA:8080}
+
 spring:
   application:
     name: buffet-servidor

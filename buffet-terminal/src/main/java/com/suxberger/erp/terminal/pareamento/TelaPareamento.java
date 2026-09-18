@@ -19,8 +19,8 @@ public class TelaPareamento extends VBox {
         Label titulo = new Label("Instalação do terminal");
         titulo.getStyleClass().add("titulo-tela");
         Label explicacao = new Label(
-                "Tela do técnico: informe o endereço do servidor e a senha de instalação definida ao instalar o"
-                        + " servidor deste restaurante.");
+                "Tela do técnico: informe o nome do servidor (com :PORTA se não for a 8080) e a senha de instalação"
+                        + " definida ao instalar o servidor deste restaurante.");
         explicacao.setWrapText(true);
 
         TextField servidor = new TextField();
