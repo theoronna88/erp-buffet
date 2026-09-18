@@ -72,6 +72,7 @@ Os três já estão pareados (não passam pela tela de instalação). O aplicati
 - "Relatórios" (PIN 3333 ou 4444): vendas do período (comandas, total, ticket médio, peso, descontos e cancelamentos), por forma de pagamento, por operador e por hora, e as exceções (itens e comandas cancelados, descontos) com quem autorizou. "Exportar CSV…" gera uma planilha que abre direto no Excel. "Imprimir (A4)" manda para a A4 do terminal: no terminal 3 o PDF simulado cai em `~/.erp-buffet/impressoes/A4 Escritório/`.
 - "Aprovações de caixa" (PIN 3333): fechamentos de caixa que não bateram (ver abaixo).
 - "Estoque" (PIN 3333): insumos com saldo, estoque mínimo e custo médio. "Entrada…" registra a compra (quantidade e valor pago) e recalcula o custo médio ponderado; "Inventário…" informa a contagem física e o sistema lança o ajuste; "Extrato…" mostra cada movimento com saldo e custo depois dele. Insumo abaixo do mínimo aparece em vermelho.
+- "Produção" → "Fichas técnicas" (PIN 3333 edita; a Cozinha, PIN 5555, só consulta): cada preparação (arroz, feijão, frango…) com os insumos de uma receita e quanto ela rende em kg. O custo por kg sai do custo médio atual dos insumos e muda sozinho quando uma entrada muda o custo.
 
 **Parear um terminal novo (tarefa do técnico)**
 

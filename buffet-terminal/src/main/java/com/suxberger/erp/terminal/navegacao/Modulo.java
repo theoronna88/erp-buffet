@@ -11,6 +11,7 @@ public enum Modulo {
     CAIXA("Caixa", List.of(Permissao.OPERAR_CAIXA)),
     APROVACOES("Aprovações de caixa", List.of(Permissao.APROVAR_FECHAMENTO_CAIXA)),
     CADASTROS("Cadastros", List.of(Permissao.GERENCIAR_CADASTROS)),
+    PRODUCAO("Produção", List.of(Permissao.REGISTRAR_PRODUCAO, Permissao.GERENCIAR_ESTOQUE)),
     ESTOQUE("Estoque", List.of(Permissao.GERENCIAR_ESTOQUE)),
     RELATORIOS("Relatórios", List.of(Permissao.VER_RELATORIOS)),
     OPERADORES("Operadores e papéis", List.of(Permissao.GERENCIAR_OPERADORES, Permissao.GERENCIAR_PAPEIS)),
