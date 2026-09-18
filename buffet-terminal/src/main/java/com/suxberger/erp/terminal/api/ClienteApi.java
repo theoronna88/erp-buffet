@@ -56,8 +56,12 @@ public class ClienteApi {
 
     /** {@code true} se o servidor está no ar ({@code /actuator/health}). */
     public boolean saudavel() {
-        HttpResponse<String> resposta =
-                enviar(requisicao("/actuator/health").GET().build());
+        // Sem credenciais: o health é público, e um terminal revogado precisa distinguir "servidor fora do ar"
+        // de "terminal recusado" (que o servidor responde com 401 a qualquer requisição com credenciais inválidas).
+        HttpResponse<String> resposta = enviar(HttpRequest.newBuilder(servidor.resolve("/actuator/health"))
+                .timeout(TIMEOUT_RESPOSTA)
+                .GET()
+                .build());
         return resposta.statusCode() == 200;
     }
 

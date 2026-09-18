@@ -30,6 +30,7 @@ public class MonitorConexao implements ObservadorDeConexao {
     private final ReadOnlyObjectWrapper<EstadoConexao> estado = new ReadOnlyObjectWrapper<>(EstadoConexao.CONECTANDO);
     private final ReadOnlyIntegerWrapper tentativasFalhas = new ReadOnlyIntegerWrapper();
     private final List<Runnable> aoConectar = new CopyOnWriteArrayList<>();
+    private final List<Runnable> aoRecusar = new CopyOnWriteArrayList<>();
 
     private Conector conector;
     private EstadoConexao estadoAtual = EstadoConexao.CONECTANDO;
@@ -58,6 +59,11 @@ public class MonitorConexao implements ObservadorDeConexao {
     /** Chamado a cada conexão bem-sucedida, inclusive a primeira: é a hora de recarregar a tela do servidor. */
     public void aoConectar(Runnable ouvinte) {
         aoConectar.add(ouvinte);
+    }
+
+    /** Chamado quando o servidor recusa o terminal: o monitor para de tentar (é preciso parear de novo). */
+    public void aoRecusar(Runnable ouvinte) {
+        aoRecusar.add(ouvinte);
     }
 
     public void iniciar() {
@@ -115,6 +121,10 @@ public class MonitorConexao implements ObservadorDeConexao {
         }
         try {
             conector.conectar();
+        } catch (ConexaoRecusadaException e) {
+            log.warn("Servidor recusou o terminal: {}", e.getMessage());
+            interfaceGrafica.execute(() -> aoRecusar.forEach(Runnable::run));
+            return;
         } catch (RuntimeException e) {
             int falhas;
             Duration atraso;

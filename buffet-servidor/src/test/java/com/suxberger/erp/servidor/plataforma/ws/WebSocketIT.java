@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.suxberger.erp.contrato.ws.MensagemWs;
 import com.suxberger.erp.contrato.ws.TipoMensagem;
+import com.suxberger.erp.servidor.acesso.terminal.TerminalService;
 import com.suxberger.erp.servidor.plataforma.NotificadorTerminais;
 import com.suxberger.erp.servidor.suporte.AcessosDeTeste;
 import com.suxberger.erp.servidor.suporte.TerminalDeTeste;
@@ -16,6 +17,7 @@ import java.time.Duration;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
@@ -40,6 +42,9 @@ class WebSocketIT {
 
     @Autowired
     private AcessosDeTeste acessos;
+
+    @Autowired
+    private TerminalService terminais;
 
     private TerminalDeTeste terminal;
 
@@ -88,6 +93,28 @@ class WebSocketIT {
         notificador.enviarPara(terminal.id(), TipoMensagem.CONFIG_TERMINAL_ALTERADA, Map.of("terminalId", "x"));
 
         assertThat(proxima().tipo()).isEqualTo("CONFIG_TERMINAL_ALTERADA");
+    }
+
+    @Test
+    void revogarOTerminalFechaAConexaoDele() throws Exception {
+        CompletableFuture<Integer> fechamento = new CompletableFuture<>();
+        TerminalDeTeste outro = acessos.novoTerminal();
+        WebSocket.Builder construtor = HttpClient.newHttpClient().newWebSocketBuilder();
+        outro.cabecalhos().forEach(construtor::header);
+        construtor
+                .buildAsync(URI.create("ws://localhost:" + porta + "/ws"), new WebSocket.Listener() {
+                    @Override
+                    public CompletionStage<?> onClose(WebSocket webSocket, int status, String motivo) {
+                        fechamento.complete(status);
+                        return null;
+                    }
+                })
+                .get(5, TimeUnit.SECONDS);
+        Thread.sleep(100);
+
+        terminais.revogar(outro.id());
+
+        assertThat(fechamento.get(5, TimeUnit.SECONDS)).isEqualTo(1008);
     }
 
     @Test

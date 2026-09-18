@@ -32,6 +32,11 @@ class NotificacaoDeConfiguracao {
         impressoras.terminaisQueUsam(evento.impressoraId()).forEach(this::avisar);
     }
 
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    void terminalRevogado(TerminalRevogado evento) {
+        notificador.desconectar(evento.terminalId());
+    }
+
     private void avisar(UUID terminalId) {
         notificador.enviarPara(
                 terminalId, TipoMensagem.CONFIG_TERMINAL_ALTERADA, new ConfigTerminalAlterada(terminalId));

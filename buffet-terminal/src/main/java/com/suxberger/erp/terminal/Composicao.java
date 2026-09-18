@@ -1,0 +1,210 @@
+package com.suxberger.erp.terminal;
+
+import com.suxberger.erp.contrato.acesso.ConfiguracaoDoTerminal;
+import com.suxberger.erp.contrato.api.Cabecalhos;
+import com.suxberger.erp.contrato.ws.MensagemWs;
+import com.suxberger.erp.contrato.ws.SessaoEncerrada;
+import com.suxberger.erp.contrato.ws.TipoMensagem;
+import com.suxberger.erp.terminal.api.ClienteApi;
+import com.suxberger.erp.terminal.api.ClienteWs;
+import com.suxberger.erp.terminal.conexao.ConectorServidor;
+import com.suxberger.erp.terminal.conexao.EstadoConexao;
+import com.suxberger.erp.terminal.conexao.MonitorConexao;
+import com.suxberger.erp.terminal.config.ArquivoDeConfiguracao;
+import com.suxberger.erp.terminal.config.ConfiguracaoTerminal;
+import com.suxberger.erp.terminal.navegacao.JanelaPrincipal;
+import com.suxberger.erp.terminal.navegacao.Modulo;
+import com.suxberger.erp.terminal.navegacao.Navegador;
+import com.suxberger.erp.terminal.navegacao.Tela;
+import com.suxberger.erp.terminal.notificacoes.CentralDeNotificacoes;
+import com.suxberger.erp.terminal.pareamento.PareamentoViewModel;
+import com.suxberger.erp.terminal.pareamento.ServicoDePareamentoHttp;
+import com.suxberger.erp.terminal.pareamento.TelaPareamento;
+import com.suxberger.erp.terminal.sessao.ServicoDeSessaoHttp;
+import com.suxberger.erp.terminal.sessao.SessaoOperador;
+import com.suxberger.erp.terminal.sessao.VigiaDeInatividade;
+import com.suxberger.erp.terminal.telas.comum.TelaEmConstrucao;
+import com.suxberger.erp.terminal.telas.comum.TelaReconexao;
+import com.suxberger.erp.terminal.ui.Tarefas;
+import java.io.IOException;
+import java.net.URI;
+import java.nio.file.Path;
+import java.time.Clock;
+import java.time.Duration;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.Optional;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
+import javafx.application.Platform;
+import javafx.scene.layout.StackPane;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import tools.jackson.databind.json.JsonMapper;
+
+/** Composição das dependências do terminal (injeção manual, sem Spring) e ciclo de vida da conexão. */
+class Composicao {
+
+    private static final Logger log = LoggerFactory.getLogger(Composicao.class);
+
+    private final JanelaPrincipal janela;
+    private final Path arquivo;
+    private final JsonMapper json = JsonMapper.builder().build();
+    private final Tarefas tarefas = new Tarefas(Executors.newVirtualThreadPerTaskExecutor(), Platform::runLater);
+    private final ScheduledExecutorService agendador = Executors.newSingleThreadScheduledExecutor(r -> {
+        Thread thread = new Thread(r, "reconexao");
+        thread.setDaemon(true);
+        return thread;
+    });
+    private final SessaoOperador sessao = new SessaoOperador();
+    private final VigiaDeInatividade vigia = new VigiaDeInatividade(sessao, Clock.systemUTC());
+
+    private ClienteWs ws;
+
+    Composicao(JanelaPrincipal janela, Path arquivo) {
+        this.janela = janela;
+        this.arquivo = arquivo;
+    }
+
+    VigiaDeInatividade vigia() {
+        return vigia;
+    }
+
+    void iniciar() {
+        Optional<ConfiguracaoTerminal> configuracao;
+        try {
+            configuracao = ArquivoDeConfiguracao.ler(arquivo);
+        } catch (IOException | RuntimeException e) {
+            log.error("Configuração inválida em {}", arquivo, e);
+            janela.mostrarMensagem("Configuração inválida em " + arquivo + ": " + e.getMessage());
+            return;
+        }
+        if (configuracao.isEmpty() || configuracao.get().identidade().isEmpty()) {
+            mostrarPareamento(configuracao.map(ConfiguracaoTerminal::servidor));
+            return;
+        }
+        conectar(configuracao.get());
+    }
+
+    void encerrar() {
+        agendador.shutdownNow();
+        if (ws != null) {
+            ws.desconectar();
+        }
+    }
+
+    private void mostrarPareamento(Optional<URI> servidorAnterior) {
+        janela.mostrarOperador(null, () -> {}, () -> {}, () -> {});
+        janela.mostrarNomeTerminal("");
+        PareamentoViewModel modelo = new PareamentoViewModel(
+                new ServicoDePareamentoHttp(json),
+                tarefas,
+                arquivo,
+                servidorAnterior,
+                VersaoApp.atual(),
+                this::conectar);
+        StackPane centro = new StackPane(new TelaPareamento(modelo));
+        janela.mostrar(centro);
+    }
+
+    private void conectar(ConfiguracaoTerminal configuracao) {
+        ConfiguracaoTerminal.Identidade identidade = configuracao.identidade().orElseThrow();
+        MonitorConexao monitor = new MonitorConexao(
+                (tarefa, atraso) -> agendador.schedule(tarefa, atraso.toMillis(), TimeUnit.MILLISECONDS),
+                Platform::runLater);
+        java.util.function.Supplier<Map<String, String>> cabecalhos = () -> {
+            Map<String, String> mapa = new HashMap<>();
+            mapa.put(Cabecalhos.TERMINAL_ID, identidade.terminalId().toString());
+            mapa.put(Cabecalhos.TERMINAL_CHAVE, identidade.chave());
+            sessao.token().ifPresent(t -> mapa.put(Cabecalhos.AUTORIZACAO, Cabecalhos.PREFIXO_BEARER + t));
+            return mapa;
+        };
+        ClienteApi api = new ClienteApi(configuracao.servidor(), json, cabecalhos, monitor);
+        CentralDeNotificacoes notificacoes = new CentralDeNotificacoes(Platform::runLater, json);
+        ws = new ClienteWs(configuracao.enderecoWebSocket(), json, cabecalhos, new ClienteWs.Ouvinte() {
+            @Override
+            public void mensagem(MensagemWs mensagem) {
+                notificacoes.publicar(mensagem);
+            }
+
+            @Override
+            public void desconectado(Throwable causa) {
+                monitor.perdeuConexao(causa);
+            }
+        });
+
+        Navegador navegador = new Navegador(
+                janela,
+                sessao,
+                new ServicoDeSessaoHttp(api),
+                tarefas,
+                this::criarTela,
+                () -> voltarAoPareamento(configuracao));
+        monitor.definirConector(
+                new ConectorServidor(api, ws, recebida -> Platform.runLater(() -> aplicar(recebida, navegador))));
+
+        TelaReconexao reconexao = new TelaReconexao(monitor);
+        monitor.estadoProperty().addListener((obs, antes, agora) -> {
+            if (agora == EstadoConexao.CONECTADO) {
+                janela.removerCamada(JanelaPrincipal.CAMADA_RECONEXAO);
+            } else {
+                janela.mostrarCamada(JanelaPrincipal.CAMADA_RECONEXAO, reconexao);
+            }
+        });
+        janela.conectadoProperty().bind(monitor.estadoProperty().isEqualTo(EstadoConexao.CONECTADO));
+        janela.mostrarCamada(JanelaPrincipal.CAMADA_RECONEXAO, reconexao);
+
+        notificacoes.assinar(TipoMensagem.SESSAO_ENCERRADA, mensagem -> {
+            SessaoEncerrada dados = notificacoes.dados(mensagem, SessaoEncerrada.class);
+            if (sessao.atual()
+                    .filter(s -> s.operador().id().equals(dados.operadorId()))
+                    .isPresent()) {
+                navegador.sessaoEncerrada();
+            }
+        });
+        notificacoes.assinar(
+                TipoMensagem.CONFIG_TERMINAL_ALTERADA,
+                mensagem -> tarefas.executar(
+                        () -> api.get("/api/v1/terminais/eu", ConfiguracaoDoTerminal.class),
+                        recebida -> aplicar(recebida, navegador),
+                        erro -> navegador.erros().tratar(erro)));
+
+        monitor.aoConectar(navegador::recarregar);
+        monitor.aoRecusar(() -> voltarAoPareamento(configuracao));
+        navegador.mostrarLogin();
+        monitor.iniciar();
+    }
+
+    /** Configuração do terminal vinda do servidor: nome, tela inicial, bloqueio por inatividade e hardware. */
+    private void aplicar(ConfiguracaoDoTerminal configuracao, Navegador navegador) {
+        janela.mostrarNomeTerminal(configuracao.nome());
+        navegador.definirTelaInicial(configuracao.telaInicial());
+        vigia.definirLimite(
+                Duration.ofSeconds(configuracao.configuracao().tela().bloqueioInatividadeSegundos()));
+    }
+
+    private Tela criarTela(Modulo modulo) {
+        return new TelaEmConstrucao(modulo.titulo());
+    }
+
+    /** O servidor não reconhece mais este terminal: apaga as credenciais locais e volta ao pareamento. */
+    private void voltarAoPareamento(ConfiguracaoTerminal configuracao) {
+        log.warn("Terminal recusado pelo servidor; voltando ao pareamento");
+        if (ws != null) {
+            ws.desconectar();
+        }
+        sessao.encerrar();
+        janela.conectadoProperty().unbind();
+        janela.conectadoProperty().set(false);
+        janela.removerCamada(JanelaPrincipal.CAMADA_RECONEXAO);
+        janela.removerCamada(JanelaPrincipal.CAMADA_LOGIN);
+        try {
+            ArquivoDeConfiguracao.gravar(
+                    new ConfiguracaoTerminal(configuracao.arquivo(), configuracao.servidor(), Optional.empty()));
+        } catch (IOException e) {
+            log.error("Não foi possível apagar as credenciais em {}", configuracao.arquivo(), e);
+        }
+        mostrarPareamento(Optional.of(configuracao.servidor()));
+    }
+}

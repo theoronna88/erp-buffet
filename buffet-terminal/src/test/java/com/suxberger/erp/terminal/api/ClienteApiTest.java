@@ -59,6 +59,15 @@ class ClienteApiTest {
     }
 
     @Test
+    void healthVaiSemCredenciais() {
+        servidor.createContext("/actuator/health", troca -> responder(troca, 200, "application/json", "{}"));
+
+        assertThat(cliente.saudavel()).isTrue();
+        assertThat(recebidas.getFirst().getRequestHeaders().containsKey("X-Teste"))
+                .isFalse();
+    }
+
+    @Test
     void escritaLevaAChaveDeIdempotencia() {
         UUID chave = UUID.randomUUID();
 

@@ -1,40 +1,20 @@
 package com.suxberger.erp.terminal;
 
 import atlantafx.base.theme.PrimerLight;
-import com.suxberger.erp.contrato.ws.MensagemWs;
-import com.suxberger.erp.terminal.api.ClienteApi;
-import com.suxberger.erp.terminal.api.ClienteWs;
-import com.suxberger.erp.terminal.conexao.ConectorServidor;
-import com.suxberger.erp.terminal.conexao.EstadoConexao;
-import com.suxberger.erp.terminal.conexao.MonitorConexao;
 import com.suxberger.erp.terminal.config.ArquivoDeConfiguracao;
-import com.suxberger.erp.terminal.config.ConfiguracaoTerminal;
 import com.suxberger.erp.terminal.navegacao.JanelaPrincipal;
-import com.suxberger.erp.terminal.telas.comum.TelaReconexao;
-import java.nio.file.Path;
-import java.util.Map;
-import java.util.Optional;
-import java.util.concurrent.Executors;
-import java.util.concurrent.ScheduledExecutorService;
-import java.util.concurrent.TimeUnit;
+import javafx.animation.KeyFrame;
+import javafx.animation.Timeline;
 import javafx.application.Application;
-import javafx.application.Platform;
 import javafx.scene.Scene;
+import javafx.scene.input.InputEvent;
 import javafx.stage.Stage;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-import tools.jackson.databind.json.JsonMapper;
+import javafx.util.Duration;
 
-/** Aplicativo do terminal: composição das dependências (injeção manual, sem Spring) e janela principal. */
+/** Aplicativo do terminal: o mesmo em todas as máquinas (decisão D15). */
 public class App extends Application {
 
-    private static final Logger log = LoggerFactory.getLogger(App.class);
-
-    private final ScheduledExecutorService agendador = Executors.newSingleThreadScheduledExecutor(r -> {
-        Thread thread = new Thread(r, "reconexao");
-        thread.setDaemon(true);
-        return thread;
-    });
+    private Composicao composicao;
 
     @Override
     public void start(Stage palco) {
@@ -46,60 +26,23 @@ public class App extends Application {
         palco.setScene(cena);
         palco.show();
 
-        Path arquivo = ArquivoDeConfiguracao.caminho(getParameters().getRaw().toArray(String[]::new));
-        Optional<ConfiguracaoTerminal> configuracao;
-        try {
-            configuracao = ArquivoDeConfiguracao.ler(arquivo);
-        } catch (Exception e) {
-            log.error("Configuração inválida em {}", arquivo, e);
-            janela.mostrarMensagem("Configuração inválida em " + arquivo + ": " + e.getMessage());
-            return;
-        }
-        if (configuracao.isEmpty()) {
-            janela.mostrarMensagem("Configuração não encontrada em " + arquivo);
-            return;
-        }
-        conectar(configuracao.get(), janela);
-    }
+        composicao = new Composicao(
+                janela, ArquivoDeConfiguracao.caminho(getParameters().getRaw().toArray(String[]::new)));
 
-    private void conectar(ConfiguracaoTerminal configuracao, JanelaPrincipal janela) {
-        JsonMapper json = JsonMapper.builder().build();
-        MonitorConexao monitor = new MonitorConexao(
-                (tarefa, atraso) -> agendador.schedule(tarefa, atraso.toMillis(), TimeUnit.MILLISECONDS),
-                Platform::runLater);
-        ClienteApi api = new ClienteApi(configuracao.servidor(), json, Map::of, monitor);
-        ClienteWs ws = new ClienteWs(configuracao.enderecoWebSocket(), json, Map::of, new ClienteWs.Ouvinte() {
-            @Override
-            public void mensagem(MensagemWs mensagem) {
-                log.debug("Notificação recebida: {}", mensagem.tipo());
-            }
+        // Bloqueio por inatividade: qualquer toque, clique ou tecla conta como atividade.
+        cena.addEventFilter(InputEvent.ANY, evento -> composicao.vigia().registrarAtividade());
+        Timeline verificacao = new Timeline(
+                new KeyFrame(Duration.seconds(1), evento -> composicao.vigia().verificar()));
+        verificacao.setCycleCount(Timeline.INDEFINITE);
+        verificacao.play();
 
-            @Override
-            public void desconectado(Throwable causa) {
-                monitor.perdeuConexao(causa);
-            }
-        });
-        monitor.definirConector(new ConectorServidor(api, ws));
-
-        TelaReconexao reconexao = new TelaReconexao(monitor);
-        monitor.estadoProperty().addListener((obs, antes, agora) -> {
-            if (agora == EstadoConexao.CONECTADO) {
-                janela.desbloquear();
-            } else {
-                janela.bloquear(reconexao);
-            }
-        });
-        janela.conectadoProperty().bind(monitor.estadoProperty().isEqualTo(EstadoConexao.CONECTADO));
-        janela.mostrarNomeTerminal(configuracao.servidor().toString());
-        janela.bloquear(reconexao);
-
-        // Ao (re)conectar, o estado em memória é descartado e a tela recarregada do servidor.
-        monitor.aoConectar(() -> janela.mostrarMensagem("Conectado ao servidor " + configuracao.servidor() + "."));
-        monitor.iniciar();
+        composicao.iniciar();
     }
 
     @Override
     public void stop() {
-        agendador.shutdownNow();
+        if (composicao != null) {
+            composicao.encerrar();
+        }
     }
 }

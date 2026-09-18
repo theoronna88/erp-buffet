@@ -12,4 +12,7 @@ public interface NotificadorTerminais {
     void enviarParaTodos(TipoMensagem tipo, Object dados);
 
     void enviarPara(UUID terminalId, TipoMensagem tipo, Object dados);
+
+    /** Fecha as conexões do terminal (revogado): ao reconectar, ele descobre que precisa parear de novo. */
+    void desconectar(UUID terminalId);
 }

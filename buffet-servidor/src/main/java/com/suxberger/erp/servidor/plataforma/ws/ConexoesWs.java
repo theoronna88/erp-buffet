@@ -11,6 +11,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
+import org.springframework.web.socket.CloseStatus;
 import org.springframework.web.socket.TextMessage;
 import org.springframework.web.socket.WebSocketSession;
 import org.springframework.web.socket.handler.ConcurrentWebSocketSessionDecorator;
@@ -68,6 +69,20 @@ class ConexoesWs implements NotificadorTerminais {
         sessoes.stream()
                 .filter(s -> terminalDa(s).filter(terminalId::equals).isPresent())
                 .forEach(s -> enviarTexto(s, texto));
+    }
+
+    @Override
+    public void desconectar(UUID terminalId) {
+        sessoes.stream()
+                .filter(s -> terminalDa(s).filter(terminalId::equals).isPresent())
+                .forEach(s -> {
+                    remover(s);
+                    try {
+                        s.close(CloseStatus.POLICY_VIOLATION.withReason("Terminal revogado"));
+                    } catch (IOException e) {
+                        log.debug("Falha ao fechar WebSocket {}", s.getId(), e);
+                    }
+                });
     }
 
     private static Optional<UUID> terminalDa(WebSocketSession sessao) {

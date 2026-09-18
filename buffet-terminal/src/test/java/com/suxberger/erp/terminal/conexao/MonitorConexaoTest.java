@@ -30,10 +30,14 @@ class MonitorConexaoTest {
 
     static class ConectorFalso implements Conector {
         boolean servidorNoAr;
+        boolean recusado;
         int desconexoes;
 
         @Override
         public void conectar() {
+            if (recusado) {
+                throw new ConexaoRecusadaException("revogado", null);
+            }
             if (!servidorNoAr) {
                 throw new IllegalStateException("recusado");
             }
@@ -134,6 +138,19 @@ class MonitorConexaoTest {
         monitor.perdeuConexao(new RuntimeException("rest"));
 
         assertThat(agendador.pendentes).hasSize(1);
+    }
+
+    @Test
+    void terminalRecusadoParaDeTentarEAvisa() {
+        List<String> recusas = new ArrayList<>();
+        monitor.aoRecusar(() -> recusas.add("recusado"));
+        conector.recusado = true;
+
+        monitor.iniciar();
+        agendador.executarProxima();
+
+        assertThat(recusas).containsExactly("recusado");
+        assertThat(agendador.pendentes).isEmpty();
     }
 
     private void conectarDeInicio() {
