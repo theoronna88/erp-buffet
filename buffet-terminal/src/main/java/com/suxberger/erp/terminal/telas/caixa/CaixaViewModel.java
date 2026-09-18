@@ -75,6 +75,9 @@ public class CaixaViewModel {
     private final BooleanProperty mensagemDeErro = new SimpleBooleanProperty();
     private final BooleanProperty ocupado = new SimpleBooleanProperty();
     private final ObjectProperty<ConferenciaCaixa> divergencia = new SimpleObjectProperty<>();
+    /** Sessão cuja decisão está sendo enviada deste terminal (o aviso do servidor não imprime de novo). */
+    private UUID decidindoAqui;
+
     private List<ValorPorForma> contagemPendente;
 
     public CaixaViewModel(
@@ -287,6 +290,7 @@ public class CaixaViewModel {
         }
         List<ValorPorForma> contadoCorrigido = corrigido;
         String operador = nomeDoOperador();
+        decidindoAqui = atual.id();
         tarefas.executar(
                 () -> {
                     ConferenciaCaixa decidida = servico.aprovarFechamento(
@@ -295,6 +299,35 @@ public class CaixaViewModel {
                     return decidida;
                 },
                 decidida -> {
+                    sessaoCaixa.set(null);
+                    sucesso(
+                            decisao == DecisaoFechamentoCaixa.APROVADO
+                                    ? "Fechamento aprovado pelo gerente. Caixa fechado."
+                                    : "Fechamento corrigido pelo gerente. Caixa fechado.");
+                },
+                this::falhou);
+    }
+
+    /**
+     * O gerente decidiu o fechamento deste caixa em outro terminal: imprime o relatório aqui, na impressora do caixa,
+     * e libera a tela.
+     */
+    public void fechamentoDecidido(UUID sessaoId, DecisaoFechamentoCaixa decisao) {
+        SessaoCaixa atual = sessaoCaixa.get();
+        if (atual == null
+                || !atual.id().equals(sessaoId)
+                || atual.status() != StatusSessaoCaixa.AGUARDANDO_APROVACAO
+                || sessaoId.equals(decidindoAqui)) {
+            return;
+        }
+        String operador = nomeDoOperador();
+        tarefas.executar(
+                () -> {
+                    ConferenciaCaixa conferencia = servico.conferencia(sessaoId);
+                    imprimirSemFalhar(() -> saida.relatorioDeCaixa(conferencia, operador));
+                    return conferencia;
+                },
+                conferencia -> {
                     sessaoCaixa.set(null);
                     sucesso(
                             decisao == DecisaoFechamentoCaixa.APROVADO

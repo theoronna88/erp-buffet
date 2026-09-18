@@ -12,6 +12,7 @@ import com.suxberger.erp.contrato.financeiro.AbrirSessaoCaixa;
 import com.suxberger.erp.contrato.financeiro.AprovarFechamentoCaixa;
 import com.suxberger.erp.contrato.financeiro.ConferenciaCaixa;
 import com.suxberger.erp.contrato.financeiro.DecisaoFechamentoCaixa;
+import com.suxberger.erp.contrato.financeiro.FechamentoAguardando;
 import com.suxberger.erp.contrato.financeiro.FecharSessaoCaixa;
 import com.suxberger.erp.contrato.financeiro.MovimentoAvulso;
 import com.suxberger.erp.contrato.financeiro.ResumoPorForma;
@@ -28,11 +29,14 @@ import com.suxberger.erp.contrato.vendas.LancarPesagem;
 import com.suxberger.erp.contrato.vendas.RegistrarPagamento;
 import com.suxberger.erp.contrato.vendas.StatusComanda;
 import com.suxberger.erp.contrato.vendas.TipoDocumentoFiscal;
+import com.suxberger.erp.contrato.ws.CaixaFechamentoDecidido;
+import com.suxberger.erp.contrato.ws.MensagemWs;
 import com.suxberger.erp.servidor.suporte.AcessosDeTeste;
 import com.suxberger.erp.servidor.suporte.AcessosDeTeste.OperadorDeTeste;
 import com.suxberger.erp.servidor.suporte.Aguardar;
 import com.suxberger.erp.servidor.suporte.CatalogoDeTeste;
 import com.suxberger.erp.servidor.suporte.ClienteHttp;
+import com.suxberger.erp.servidor.suporte.ClienteWsDeTeste;
 import com.suxberger.erp.servidor.suporte.TerminalDeTeste;
 import com.suxberger.erp.servidor.suporte.TesteDeIntegracao;
 import java.math.BigDecimal;
@@ -46,6 +50,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.json.JsonMapper;
 
 @TesteDeIntegracao
@@ -362,6 +367,45 @@ class CaixaIT {
         assertThat(aprovada.decisao()).isEqualTo(DecisaoFechamentoCaixa.APROVADO);
         assertThat(aprovada.diferencaTotal()).isEqualByComparingTo("-4.85");
         assertThat(aprovada.justificativa()).isEqualTo("Faltaram R$ 4,85 no dinheiro");
+    }
+
+    @Test
+    void gerenteAprovaDeOutroTerminalEOCaixaEhAvisado() throws Exception {
+        SessaoCaixa sessao = caixaComVendaEmCreditoEDinheiro();
+        fecharCaixa(sessao.id(), contagem("110.00", "30.00"), "Faltaram R$ 4,85 no dinheiro", UUID.randomUUID());
+        TerminalDeTeste gerencia = acessos.logado(gerente);
+
+        List<FechamentoAguardando> pendentes = json.readValue(
+                cliente.get("/api/v1/caixa/sessoes/aguardando-aprovacao", gerencia.cabecalhos())
+                        .body(),
+                new TypeReference<List<FechamentoAguardando>>() {});
+        FechamentoAguardando pendente = pendentes.stream()
+                .filter(f -> f.sessao().id().equals(sessao.id()))
+                .findFirst()
+                .orElseThrow();
+        assertThat(pendente.operador()).startsWith("Operador");
+        assertThat(pendente.terminal()).startsWith("Terminal");
+        assertThat(pendente.sessao().conferencia().justificativa()).isEqualTo("Faltaram R$ 4,85 no dinheiro");
+
+        try (ClienteWsDeTeste ws = new ClienteWsDeTeste(porta, caixa)) {
+            HttpResponse<String> resposta = aprovar(
+                    sessao.id(),
+                    new AprovarFechamentoCaixa(DecisaoFechamentoCaixa.APROVADO, "Conferido na gerência", null),
+                    gerencia);
+            assertThat(resposta.statusCode()).as(resposta.body()).isEqualTo(200);
+
+            MensagemWs aviso = ws.esperar("CAIXA_FECHAMENTO_DECIDIDO").orElseThrow();
+            CaixaFechamentoDecidido dados = json.convertValue(aviso.dados(), CaixaFechamentoDecidido.class);
+            assertThat(dados.sessaoId()).isEqualTo(sessao.id());
+            assertThat(dados.decisao()).isEqualTo(DecisaoFechamentoCaixa.APROVADO);
+        }
+
+        ConferenciaCaixa conferencia = json.readValue(
+                cliente.get("/api/v1/caixa/sessoes/" + sessao.id() + "/conferencia", caixa.cabecalhos())
+                        .body(),
+                ConferenciaCaixa.class);
+        assertThat(conferencia.status()).isEqualTo(StatusSessaoCaixa.FECHADA);
+        assertThat(conferencia.parecer()).isEqualTo("Conferido na gerência");
     }
 
     @Test

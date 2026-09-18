@@ -4,12 +4,14 @@ import com.suxberger.erp.contrato.erro.CodigoErro;
 import com.suxberger.erp.contrato.financeiro.AprovarFechamentoCaixa;
 import com.suxberger.erp.contrato.financeiro.ConferenciaCaixa;
 import com.suxberger.erp.contrato.financeiro.DecisaoFechamentoCaixa;
+import com.suxberger.erp.contrato.financeiro.FechamentoAguardando;
 import com.suxberger.erp.contrato.financeiro.ResumoPorForma;
 import com.suxberger.erp.contrato.financeiro.SessaoCaixa;
 import com.suxberger.erp.contrato.financeiro.StatusSessaoCaixa;
 import com.suxberger.erp.contrato.financeiro.ValorPorForma;
 import com.suxberger.erp.contrato.vendas.FormaPagamento;
 import com.suxberger.erp.servidor.acesso.AcessoApi;
+import com.suxberger.erp.servidor.acesso.NomesDeAcesso;
 import com.suxberger.erp.servidor.plataforma.Auditoria;
 import com.suxberger.erp.servidor.plataforma.ErroNegocioException;
 import com.suxberger.erp.servidor.vendas.CaixaDoTerminal;
@@ -47,6 +49,7 @@ class CaixaService implements CaixaDoTerminal {
     private final Movimentos movimentos;
     private final Conferencias conferencias;
     private final AcessoApi acesso;
+    private final NomesDeAcesso nomes;
     private final Auditoria auditoria;
     private final ApplicationEventPublisher eventos;
     private final Clock relogio;
@@ -56,6 +59,7 @@ class CaixaService implements CaixaDoTerminal {
             Movimentos movimentos,
             Conferencias conferencias,
             AcessoApi acesso,
+            NomesDeAcesso nomes,
             Auditoria auditoria,
             ApplicationEventPublisher eventos,
             Clock relogio) {
@@ -63,6 +67,7 @@ class CaixaService implements CaixaDoTerminal {
         this.movimentos = movimentos;
         this.conferencias = conferencias;
         this.acesso = acesso;
+        this.nomes = nomes;
         this.auditoria = auditoria;
         this.eventos = eventos;
         this.relogio = relogio;
@@ -105,10 +110,20 @@ class CaixaService implements CaixaDoTerminal {
     }
 
     @Transactional(readOnly = true)
-    List<SessaoCaixa> aguardandoAprovacao() {
+    List<FechamentoAguardando> aguardandoAprovacao() {
         return sessoes.findByStatusOrderByFechadaEmAsc(StatusSessaoCaixa.AGUARDANDO_APROVACAO).stream()
-                .map(this::paraDto)
+                .map(s -> new FechamentoAguardando(
+                        paraDto(s), nomes.terminal(s.getTerminalId()), nomes.operador(s.getOperadorId())))
                 .toList();
+    }
+
+    /** Conferência de uma sessão já fechada (ou aguardando), para o relatório. */
+    @Transactional(readOnly = true)
+    ConferenciaCaixa conferenciaDe(UUID sessaoId) {
+        SessaoDeCaixa sessao = sessoes.findById(sessaoId)
+                .orElseThrow(() ->
+                        new ErroNegocioException(CodigoErro.RECURSO_NAO_ENCONTRADO, "Sessão de caixa não encontrada."));
+        return conferencia(sessao, conferencias.linhas(sessaoId), conferencias.fechamento(sessaoId));
     }
 
     SessaoCaixa sangria(UUID sessaoId, BigDecimal valor, String motivo) {
@@ -216,6 +231,7 @@ class CaixaService implements CaixaDoTerminal {
         conferencias.registrarDecisao(
                 sessaoId, pedido.decisao(), pedido.parecer().strip(), aprovador, relogio.instant());
         sessao.concluirAprovacao();
+        eventos.publishEvent(new CaixaFechamentoDecididoInterno(sessaoId, sessao.getTerminalId(), pedido.decisao()));
         Map<String, Object> detalhes = new HashMap<>();
         detalhes.put("decisao", pedido.decisao().name());
         detalhes.put("parecer", pedido.parecer().strip());

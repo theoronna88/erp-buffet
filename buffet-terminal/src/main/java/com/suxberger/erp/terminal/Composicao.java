@@ -5,6 +5,7 @@ import com.suxberger.erp.contrato.api.Cabecalhos;
 import com.suxberger.erp.contrato.financeiro.ConferenciaCaixa;
 import com.suxberger.erp.contrato.hardware.HardwareDetectado;
 import com.suxberger.erp.contrato.vendas.Comanda;
+import com.suxberger.erp.contrato.ws.CaixaFechamentoDecidido;
 import com.suxberger.erp.contrato.ws.ComandaAlterada;
 import com.suxberger.erp.contrato.ws.MensagemWs;
 import com.suxberger.erp.contrato.ws.SessaoEncerrada;
@@ -35,6 +36,9 @@ import com.suxberger.erp.terminal.pareamento.TelaPareamento;
 import com.suxberger.erp.terminal.sessao.ServicoDeSessaoHttp;
 import com.suxberger.erp.terminal.sessao.SessaoOperador;
 import com.suxberger.erp.terminal.sessao.VigiaDeInatividade;
+import com.suxberger.erp.terminal.telas.aprovacoes.AprovacoesViewModel;
+import com.suxberger.erp.terminal.telas.aprovacoes.ServicoDeAprovacoesHttp;
+import com.suxberger.erp.terminal.telas.aprovacoes.TelaAprovacoes;
 import com.suxberger.erp.terminal.telas.balanca.BalancaViewModel;
 import com.suxberger.erp.terminal.telas.balanca.ServicoDeComandasHttp;
 import com.suxberger.erp.terminal.telas.balanca.TelaBalanca;
@@ -213,7 +217,7 @@ class Composicao {
                 var dados = notificacoes.dados(mensagem, com.suxberger.erp.contrato.ws.CaixaAguardandoAprovacao.class);
                 janela.mostrarAviso("Um caixa não bateu (diferença "
                         + com.suxberger.erp.terminal.ui.Formatos.dinheiro(dados.diferencaTotal())
-                        + ") e aguarda a sua aprovação no terminal do caixa.");
+                        + ") e aguarda a sua aprovação: menu \"Aprovações de caixa\" ou no terminal do caixa.");
             }
         });
         notificacoes.assinar(TipoMensagem.SESSAO_ENCERRADA, mensagem -> {
@@ -275,6 +279,7 @@ class Composicao {
                 TelaCadastros tela = new TelaCadastros(modelo);
                 yield tela;
             }
+            case APROVACOES -> telaDeAprovacoes();
             case OPERADORES ->
                 new TelaOperadores(new OperadoresViewModel(
                         new ServicoDeOperadoresHttp(api), tarefas, navegador.erros(), sessao::tem));
@@ -330,6 +335,19 @@ class Composicao {
                         .dados(m, com.suxberger.erp.contrato.ws.ComandaFechada.class)
                         .comandaId())));
         tela.cancelarAoSair(notificacoes.assinar(TipoMensagem.CATALOGO_ALTERADO, m -> modelo.carregarProdutos()));
+        tela.cancelarAoSair(notificacoes.assinar(TipoMensagem.CAIXA_FECHAMENTO_DECIDIDO, m -> {
+            CaixaFechamentoDecidido dados = notificacoes.dados(m, CaixaFechamentoDecidido.class);
+            modelo.fechamentoDecidido(dados.sessaoId(), dados.decisao());
+        }));
+        return tela;
+    }
+
+    private Tela telaDeAprovacoes() {
+        AprovacoesViewModel modelo =
+                new AprovacoesViewModel(new ServicoDeAprovacoesHttp(api), tarefas, navegador.erros());
+        TelaAprovacoes tela = new TelaAprovacoes(modelo);
+        tela.cancelarAoSair(notificacoes.assinar(TipoMensagem.CAIXA_AGUARDANDO_APROVACAO, m -> modelo.carregar()));
+        tela.cancelarAoSair(notificacoes.assinar(TipoMensagem.CAIXA_FECHAMENTO_DECIDIDO, m -> modelo.carregar()));
         return tela;
     }
 

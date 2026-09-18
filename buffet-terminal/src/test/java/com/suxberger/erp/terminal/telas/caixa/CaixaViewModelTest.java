@@ -116,6 +116,12 @@ class CaixaViewModelTest {
         }
 
         @Override
+        public ConferenciaCaixa conferencia(UUID s) {
+            chamadas.add("conferencia");
+            return conferencia(s, List.of(), StatusSessaoCaixa.FECHADA, "-");
+        }
+
+        @Override
         public ConferenciaCaixa aprovarFechamento(
                 UUID s,
                 DecisaoFechamentoCaixa decisao,
@@ -528,6 +534,34 @@ class CaixaViewModelTest {
         modelo.decidirFechamento(DecisaoFechamentoCaixa.CORRIGIDO, "R$ 40 eram do cartão", contagem("100,00"));
 
         assertThat(servico.chamadas).last().asString().contains("CORRIGIDO").contains("valor=100.00");
+    }
+
+    @Test
+    void gerenteDecideEmOutroTerminalEOCaixaImprimeELibera() {
+        modelo.fecharCaixa(contagem("140,00"));
+        modelo.fecharComJustificativa("Troco dado a mais");
+        UUID sessao = modelo.sessaoCaixaProperty().get().id();
+
+        modelo.fechamentoDecidido(UUID.randomUUID(), DecisaoFechamentoCaixa.APROVADO);
+        assertThat(saida.saidas).as("aviso de outro caixa não mexe neste").isEmpty();
+
+        modelo.fechamentoDecidido(sessao, DecisaoFechamentoCaixa.CORRIGIDO);
+
+        assertThat(saida.saidas).containsExactly("relatorio Carla");
+        assertThat(modelo.sessaoCaixaProperty().get()).isNull();
+        assertThat(modelo.mensagemProperty().get()).contains("corrigido pelo gerente");
+    }
+
+    @Test
+    void decisaoTomadaNesteTerminalNaoImprimeDuasVezes() {
+        modelo.fecharCaixa(contagem("140,00"));
+        modelo.fecharComJustificativa("Troco dado a mais");
+        UUID sessao = modelo.sessaoCaixaProperty().get().id();
+
+        modelo.decidirFechamento(DecisaoFechamentoCaixa.APROVADO, "Conferido", Map.of());
+        modelo.fechamentoDecidido(sessao, DecisaoFechamentoCaixa.APROVADO);
+
+        assertThat(saida.saidas).containsExactly("relatorio Carla");
     }
 
     @Test

@@ -13,5 +13,7 @@ public enum TipoMensagem {
     CONFIG_TERMINAL_ALTERADA,
     TESTE_HARDWARE_SOLICITADO,
     /** Um caixa não bateu e espera a aprovação de um gerente. */
-    CAIXA_AGUARDANDO_APROVACAO
+    CAIXA_AGUARDANDO_APROVACAO,
+    /** O gerente aprovou ou corrigiu o fechamento (o terminal do caixa imprime o relatório e libera a tela). */
+    CAIXA_FECHAMENTO_DECIDIDO
 }

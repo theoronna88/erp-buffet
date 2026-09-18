@@ -1,6 +1,7 @@
 package com.suxberger.erp.servidor.financeiro.interno;
 
 import com.suxberger.erp.contrato.ws.CaixaAguardandoAprovacao;
+import com.suxberger.erp.contrato.ws.CaixaFechamentoDecidido;
 import com.suxberger.erp.contrato.ws.TipoMensagem;
 import com.suxberger.erp.servidor.plataforma.NotificadorTerminais;
 import org.springframework.stereotype.Component;
@@ -22,5 +23,12 @@ class NotificacaoDeCaixa {
         notificador.enviarParaTodos(
                 TipoMensagem.CAIXA_AGUARDANDO_APROVACAO,
                 new CaixaAguardandoAprovacao(evento.sessaoId(), evento.terminalId(), evento.diferencaTotal()));
+    }
+
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    void decidido(CaixaFechamentoDecididoInterno evento) {
+        notificador.enviarParaTodos(
+                TipoMensagem.CAIXA_FECHAMENTO_DECIDIDO,
+                new CaixaFechamentoDecidido(evento.sessaoId(), evento.terminalId(), evento.decisao()));
     }
 }

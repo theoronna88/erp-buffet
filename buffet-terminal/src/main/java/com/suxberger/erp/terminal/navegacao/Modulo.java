@@ -9,6 +9,7 @@ import java.util.Set;
 public enum Modulo {
     PESAGEM("Pesagem", List.of(Permissao.OPERAR_BALANCA)),
     CAIXA("Caixa", List.of(Permissao.OPERAR_CAIXA)),
+    APROVACOES("Aprovações de caixa", List.of(Permissao.APROVAR_FECHAMENTO_CAIXA)),
     CADASTROS("Cadastros", List.of(Permissao.GERENCIAR_CADASTROS)),
     RELATORIOS("Relatórios", List.of(Permissao.VER_RELATORIOS)),
     OPERADORES("Operadores e papéis", List.of(Permissao.GERENCIAR_OPERADORES, Permissao.GERENCIAR_PAPEIS)),

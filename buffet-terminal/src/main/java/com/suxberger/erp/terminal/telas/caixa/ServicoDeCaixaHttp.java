@@ -107,6 +107,11 @@ public class ServicoDeCaixaHttp implements ServicoDeCaixa {
     }
 
     @Override
+    public ConferenciaCaixa conferencia(UUID sessao) {
+        return api.get("/api/v1/caixa/sessoes/" + sessao + "/conferencia", ConferenciaCaixa.class);
+    }
+
+    @Override
     public List<ComandaResumo> abertas() {
         return api.get("/api/v1/comandas/abertas", new TypeReference<List<ComandaResumo>>() {});
     }

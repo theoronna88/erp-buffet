@@ -77,7 +77,10 @@ Os três já estão pareados (não passam pela tela de instalação). O aplicati
 
 **Fechamento de caixa que não bate**
 
-Em "Fechar caixa", informe uma contagem errada numa forma (por exemplo, tudo em dinheiro). Aparece "O caixa não bateu" com o quadro por forma; escreva o que aconteceu e envie para o gerente. O caixa fica aguardando a aprovação: com o PIN 3333, aprove (com justificativa) ou corrija a contagem (com parecer).
+Em "Fechar caixa", informe uma contagem errada numa forma (por exemplo, tudo em dinheiro). Aparece "O caixa não bateu" com o quadro por forma; escreva o que aconteceu e envie para o gerente. O caixa fica aguardando a aprovação e os terminais com o gerente logado recebem um aviso. O gerente decide de dois jeitos:
+
+- no próprio terminal do caixa, com o PIN 3333: aprova (com justificativa) ou corrige a contagem (com parecer);
+- de qualquer terminal, no menu "Aprovações de caixa" (PIN 3333): escolhe o fechamento, vê o quadro por forma e o que o operador escreveu, e decide. O terminal do caixa recebe a decisão na hora, imprime o relatório e libera a tela.
 
 **Outros testes úteis**
 

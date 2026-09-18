@@ -4,6 +4,7 @@ import com.suxberger.erp.contrato.acesso.Permissao;
 import com.suxberger.erp.contrato.financeiro.AbrirSessaoCaixa;
 import com.suxberger.erp.contrato.financeiro.AprovarFechamentoCaixa;
 import com.suxberger.erp.contrato.financeiro.ConferenciaCaixa;
+import com.suxberger.erp.contrato.financeiro.FechamentoAguardando;
 import com.suxberger.erp.contrato.financeiro.FecharSessaoCaixa;
 import com.suxberger.erp.contrato.financeiro.MovimentoAvulso;
 import com.suxberger.erp.contrato.financeiro.SessaoCaixa;
@@ -80,7 +81,14 @@ class CaixaController {
     /** Fechamentos que esperam um gerente (para a tela de gerência). */
     @GetMapping("/aguardando-aprovacao")
     @ExigePermissao(Permissao.APROVAR_FECHAMENTO_CAIXA)
-    List<SessaoCaixa> aguardandoAprovacao() {
+    List<FechamentoAguardando> aguardandoAprovacao() {
         return caixa.aguardandoAprovacao();
+    }
+
+    /** Conferência da sessão (o terminal do caixa imprime o relatório quando o gerente decide em outro terminal). */
+    @GetMapping("/{id}/conferencia")
+    @ExigePermissao({Permissao.OPERAR_CAIXA, Permissao.APROVAR_FECHAMENTO_CAIXA})
+    ConferenciaCaixa conferencia(@PathVariable UUID id) {
+        return caixa.conferenciaDe(id);
     }
 }

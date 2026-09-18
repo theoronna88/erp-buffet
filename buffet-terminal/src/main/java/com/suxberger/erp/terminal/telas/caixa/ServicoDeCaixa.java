@@ -41,6 +41,9 @@ public interface ServicoDeCaixa {
             List<ValorPorForma> contadoCorrigido,
             Optional<String> autorizador);
 
+    /** Conferência da sessão (para imprimir o relatório quando o gerente decide em outro terminal). */
+    ConferenciaCaixa conferencia(UUID sessao);
+
     List<ComandaResumo> abertas();
 
     Optional<Comanda> abertaComNumero(int numero);
