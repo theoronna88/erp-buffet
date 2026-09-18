@@ -572,3 +572,63 @@
 2026-09-18 13:47:24.772 INFO  [main] c.s.e.t.conexao.MonitorConexao - Servidor indisponível (tentativa 4); nova tentativa em 5 s
 2026-09-18 13:47:24.772 INFO  [main] c.s.e.t.conexao.MonitorConexao - Servidor indisponível (tentativa 5); nova tentativa em 5 s
 2026-09-18 13:47:24.774 INFO  [main] c.s.e.t.conexao.MonitorConexao - Conectado ao servidor
+2026-09-18 14:18:53.610 WARN  [main] c.s.e.t.hardware.GerenciadorHardware - Balança não iniciou: porta COM9 inexistente
+2026-09-18 14:18:53.612 INFO  [main] c.s.e.t.hardware.GerenciadorHardware - Hardware aplicado: balança=porta COM9 inexistente, comprovante=Térmica Caixa (simulada), ticket=Não configurado, gaveta=Não configurado, A4=Não configurado
+2026-09-18 14:18:53.615 INFO  [main] c.s.e.t.hardware.GerenciadorHardware - Hardware aplicado: balança=Balança simulada, comprovante=Térmica Caixa (simulada), ticket=Não configurado, gaveta=Térmica Caixa (simulada), A4=Não configurado
+2026-09-18 14:18:53.617 INFO  [main] c.s.e.t.hardware.GerenciadorHardware - Hardware aplicado: balança=Balança simulada, comprovante=Não configurado, ticket=Não configurado, gaveta=Não configurado, A4=Não configurado
+2026-09-18 14:18:53.617 INFO  [main] c.s.e.t.hardware.GerenciadorHardware - Hardware aplicado: balança=Balança simulada, comprovante=Não configurado, ticket=Não configurado, gaveta=Não configurado, A4=Não configurado
+2026-09-18 14:18:53.618 INFO  [main] c.s.e.t.hardware.GerenciadorHardware - Hardware aplicado: balança=Balança simulada, comprovante=Térmica Caixa (simulada), ticket=Não configurado, gaveta=Não configurado, A4=Não configurado
+2026-09-18 14:18:53.618 INFO  [main] c.s.e.t.hardware.GerenciadorHardware - Hardware aplicado: balança=Balança simulada, comprovante=Térmica Caixa (simulada), ticket=Não configurado, gaveta=Não configurado, A4=Não configurado
+2026-09-18 14:18:53.619 INFO  [main] c.s.e.t.hardware.GerenciadorHardware - Hardware aplicado: balança=Balança simulada, comprovante=Térmica Caixa (simulada), ticket=Não configurado, gaveta=Não configurado, A4=Não configurado
+2026-09-18 14:18:53.619 INFO  [main] c.s.e.t.hardware.GerenciadorHardware - Hardware aplicado: balança=Balança simulada, comprovante=Térmica Balcão (simulada), ticket=Não configurado, gaveta=Não configurado, A4=Não configurado
+2026-09-18 14:18:53.621 INFO  [main] c.s.e.t.hardware.GerenciadorHardware - Hardware aplicado: balança=Não configurado, comprovante=Não configurado, ticket=Não configurado, gaveta=Não configurado, A4=Não configurado
+2026-09-18 14:18:53.766 INFO  [pool-3-thread-1] c.s.e.t.conexao.MonitorConexao - Conectado ao servidor
+2026-09-18 14:18:53.767 WARN  [ForkJoinPool.commonPool-worker-1] c.s.e.t.conexao.MonitorConexao - Servidor indisponível: com.suxberger.erp.terminal.api.ServidorIndisponivelException: caiu no meio
+2026-09-18 14:18:53.822 INFO  [pool-3-thread-1] c.s.e.t.conexao.MonitorConexao - Servidor indisponível (tentativa 1); nova tentativa em 2 s
+2026-09-18 14:18:53.927 INFO  [pool-3-thread-1] c.s.e.t.conexao.MonitorConexao - Servidor indisponível (tentativa 2); nova tentativa em 5 s
+2026-09-18 14:18:54.181 INFO  [pool-3-thread-1] c.s.e.t.conexao.MonitorConexao - Conectado ao servidor
+2026-09-18 14:18:54.204 WARN  [main] c.s.e.t.conexao.MonitorConexao - Servidor recusou o terminal: revogado
+2026-09-18 14:18:54.207 INFO  [main] c.s.e.t.conexao.MonitorConexao - Conectado ao servidor
+2026-09-18 14:18:54.208 WARN  [main] c.s.e.t.conexao.MonitorConexao - Servidor indisponível: java.lang.RuntimeException: cabo
+2026-09-18 14:18:54.208 INFO  [main] c.s.e.t.conexao.MonitorConexao - Servidor indisponível (tentativa 1); nova tentativa em 2 s
+2026-09-18 14:18:54.208 INFO  [main] c.s.e.t.conexao.MonitorConexao - Servidor indisponível (tentativa 2); nova tentativa em 5 s
+2026-09-18 14:18:54.208 INFO  [main] c.s.e.t.conexao.MonitorConexao - Servidor indisponível (tentativa 3); nova tentativa em 5 s
+2026-09-18 14:18:54.209 INFO  [main] c.s.e.t.conexao.MonitorConexao - Conectado ao servidor
+2026-09-18 14:18:54.210 INFO  [main] c.s.e.t.conexao.MonitorConexao - Conectado ao servidor
+2026-09-18 14:18:54.211 WARN  [main] c.s.e.t.conexao.MonitorConexao - Servidor indisponível: java.lang.RuntimeException: rest
+2026-09-18 14:18:54.213 INFO  [main] c.s.e.t.conexao.MonitorConexao - Servidor indisponível (tentativa 1); nova tentativa em 1 s
+2026-09-18 14:18:54.213 INFO  [main] c.s.e.t.conexao.MonitorConexao - Servidor indisponível (tentativa 2); nova tentativa em 2 s
+2026-09-18 14:18:54.213 INFO  [main] c.s.e.t.conexao.MonitorConexao - Servidor indisponível (tentativa 3); nova tentativa em 5 s
+2026-09-18 14:18:54.214 INFO  [main] c.s.e.t.conexao.MonitorConexao - Servidor indisponível (tentativa 4); nova tentativa em 5 s
+2026-09-18 14:18:54.214 INFO  [main] c.s.e.t.conexao.MonitorConexao - Servidor indisponível (tentativa 5); nova tentativa em 5 s
+2026-09-18 14:18:54.215 INFO  [main] c.s.e.t.conexao.MonitorConexao - Conectado ao servidor
+2026-09-18 14:19:54.797 WARN  [main] c.s.e.t.hardware.GerenciadorHardware - Balança não iniciou: porta COM9 inexistente
+2026-09-18 14:19:54.799 INFO  [main] c.s.e.t.hardware.GerenciadorHardware - Hardware aplicado: balança=porta COM9 inexistente, comprovante=Térmica Caixa (simulada), ticket=Não configurado, gaveta=Não configurado, A4=Não configurado
+2026-09-18 14:19:54.803 INFO  [main] c.s.e.t.hardware.GerenciadorHardware - Hardware aplicado: balança=Balança simulada, comprovante=Térmica Caixa (simulada), ticket=Não configurado, gaveta=Térmica Caixa (simulada), A4=Não configurado
+2026-09-18 14:19:54.804 INFO  [main] c.s.e.t.hardware.GerenciadorHardware - Hardware aplicado: balança=Balança simulada, comprovante=Não configurado, ticket=Não configurado, gaveta=Não configurado, A4=Não configurado
+2026-09-18 14:19:54.804 INFO  [main] c.s.e.t.hardware.GerenciadorHardware - Hardware aplicado: balança=Balança simulada, comprovante=Não configurado, ticket=Não configurado, gaveta=Não configurado, A4=Não configurado
+2026-09-18 14:19:54.805 INFO  [main] c.s.e.t.hardware.GerenciadorHardware - Hardware aplicado: balança=Balança simulada, comprovante=Térmica Caixa (simulada), ticket=Não configurado, gaveta=Não configurado, A4=Não configurado
+2026-09-18 14:19:54.805 INFO  [main] c.s.e.t.hardware.GerenciadorHardware - Hardware aplicado: balança=Balança simulada, comprovante=Térmica Caixa (simulada), ticket=Não configurado, gaveta=Não configurado, A4=Não configurado
+2026-09-18 14:19:54.806 INFO  [main] c.s.e.t.hardware.GerenciadorHardware - Hardware aplicado: balança=Balança simulada, comprovante=Térmica Caixa (simulada), ticket=Não configurado, gaveta=Não configurado, A4=Não configurado
+2026-09-18 14:19:54.806 INFO  [main] c.s.e.t.hardware.GerenciadorHardware - Hardware aplicado: balança=Balança simulada, comprovante=Térmica Balcão (simulada), ticket=Não configurado, gaveta=Não configurado, A4=Não configurado
+2026-09-18 14:19:54.807 INFO  [main] c.s.e.t.hardware.GerenciadorHardware - Hardware aplicado: balança=Não configurado, comprovante=Não configurado, ticket=Não configurado, gaveta=Não configurado, A4=Não configurado
+2026-09-18 14:19:54.955 INFO  [pool-3-thread-1] c.s.e.t.conexao.MonitorConexao - Conectado ao servidor
+2026-09-18 14:19:54.955 WARN  [ForkJoinPool.commonPool-worker-1] c.s.e.t.conexao.MonitorConexao - Servidor indisponível: com.suxberger.erp.terminal.api.ServidorIndisponivelException: caiu no meio
+2026-09-18 14:19:55.011 INFO  [pool-3-thread-1] c.s.e.t.conexao.MonitorConexao - Servidor indisponível (tentativa 1); nova tentativa em 2 s
+2026-09-18 14:19:55.113 INFO  [pool-3-thread-1] c.s.e.t.conexao.MonitorConexao - Servidor indisponível (tentativa 2); nova tentativa em 5 s
+2026-09-18 14:19:55.364 INFO  [pool-3-thread-1] c.s.e.t.conexao.MonitorConexao - Conectado ao servidor
+2026-09-18 14:19:55.367 WARN  [main] c.s.e.t.conexao.MonitorConexao - Servidor recusou o terminal: revogado
+2026-09-18 14:19:55.369 INFO  [main] c.s.e.t.conexao.MonitorConexao - Conectado ao servidor
+2026-09-18 14:19:55.370 WARN  [main] c.s.e.t.conexao.MonitorConexao - Servidor indisponível: java.lang.RuntimeException: cabo
+2026-09-18 14:19:55.370 INFO  [main] c.s.e.t.conexao.MonitorConexao - Servidor indisponível (tentativa 1); nova tentativa em 2 s
+2026-09-18 14:19:55.370 INFO  [main] c.s.e.t.conexao.MonitorConexao - Servidor indisponível (tentativa 2); nova tentativa em 5 s
+2026-09-18 14:19:55.370 INFO  [main] c.s.e.t.conexao.MonitorConexao - Servidor indisponível (tentativa 3); nova tentativa em 5 s
+2026-09-18 14:19:55.371 INFO  [main] c.s.e.t.conexao.MonitorConexao - Conectado ao servidor
+2026-09-18 14:19:55.372 INFO  [main] c.s.e.t.conexao.MonitorConexao - Conectado ao servidor
+2026-09-18 14:19:55.372 WARN  [main] c.s.e.t.conexao.MonitorConexao - Servidor indisponível: java.lang.RuntimeException: rest
+2026-09-18 14:19:55.372 INFO  [main] c.s.e.t.conexao.MonitorConexao - Servidor indisponível (tentativa 1); nova tentativa em 1 s
+2026-09-18 14:19:55.372 INFO  [main] c.s.e.t.conexao.MonitorConexao - Servidor indisponível (tentativa 2); nova tentativa em 2 s
+2026-09-18 14:19:55.372 INFO  [main] c.s.e.t.conexao.MonitorConexao - Servidor indisponível (tentativa 3); nova tentativa em 5 s
+2026-09-18 14:19:55.372 INFO  [main] c.s.e.t.conexao.MonitorConexao - Servidor indisponível (tentativa 4); nova tentativa em 5 s
+2026-09-18 14:19:55.373 INFO  [main] c.s.e.t.conexao.MonitorConexao - Servidor indisponível (tentativa 5); nova tentativa em 5 s
+2026-09-18 14:19:55.373 INFO  [main] c.s.e.t.conexao.MonitorConexao - Conectado ao servidor

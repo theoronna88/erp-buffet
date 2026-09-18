@@ -56,15 +56,19 @@ public class CaixaNaComanda {
         this.relogio = relogio;
     }
 
+    /** Exige o caixa deste terminal aberto (com o fundo de troco confirmado). */
     public Comanda registrarPagamento(UUID comandaId, FormaPagamento forma, BigDecimal valor) {
+        exigirCaixaAberto("receber pagamentos");
         return alterar(comandaId, c -> c.registrarPagamento(forma, new Dinheiro(valor), autor(), relogio.instant()));
     }
 
     public Comanda removerPagamento(UUID comandaId, UUID pagamentoId) {
+        exigirCaixaAberto("alterar pagamentos");
         return alterar(comandaId, c -> c.removerPagamento(pagamentoId));
     }
 
     public Comanda aplicarDesconto(UUID comandaId, BigDecimal valor, String motivo) {
+        exigirCaixaAberto("dar desconto");
         Comanda comanda = alterar(comandaId, c -> c.aplicarDesconto(new Dinheiro(valor)));
         auditoria.registrar(
                 "DAR_DESCONTO",
@@ -98,10 +102,7 @@ public class CaixaNaComanda {
 
     /** Fecha a comanda paga. Exige sessão de caixa aberta neste terminal. Idempotente pela chave da requisição. */
     public Comanda fechar(UUID comandaId, Optional<String> documento, Optional<TipoDocumentoFiscal> tipoDocumento) {
-        UUID terminal = acesso.terminalAtual();
-        UUID sessao = caixa.sessaoAberta(terminal)
-                .orElseThrow(() -> new ErroNegocioException(
-                        CodigoErro.CAIXA_FECHADO, "Abra o caixa deste terminal antes de fechar comandas."));
+        UUID sessao = exigirCaixaAberto("fechar comandas");
         Optional<DocumentoConsumidor> consumidor =
                 documento.filter(d -> !d.isBlank()).map(DocumentoConsumidor::new);
         Comanda comanda = alterar(comandaId, c -> c.fechar(autor(), consumidor, tipoDocumento, relogio.instant()));
@@ -119,6 +120,13 @@ public class CaixaNaComanda {
                 Map.of("numero", comanda.getNumero(), "total", comanda.total().valor(), "motivo", motivo));
         eventos.publishEvent(new ComandaCancelada(comandaId, comanda.getNumero(), motivo));
         return comanda;
+    }
+
+    /** Operações de caixa só com a sessão de caixa deste terminal aberta. */
+    private UUID exigirCaixaAberto(String operacao) {
+        return caixa.sessaoAberta(acesso.terminalAtual())
+                .orElseThrow(() -> new ErroNegocioException(
+                        CodigoErro.CAIXA_FECHADO, "Abra o caixa deste terminal antes de " + operacao + "."));
     }
 
     private Comanda alterar(UUID comandaId, Consumer<Comanda> alteracao) {

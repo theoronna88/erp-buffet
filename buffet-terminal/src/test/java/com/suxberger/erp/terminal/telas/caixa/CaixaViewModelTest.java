@@ -212,13 +212,23 @@ class CaixaViewModelTest {
                     pinsPedidos.add(acao);
                     return pinDigitado;
                 });
+        // Por padrão o caixa já está aberto; os testes de abertura começam com ele fechado.
+        servico.sessao = sessao(new BigDecimal("100.00"));
+        modelo.carregar();
+    }
+
+    private void comCaixaFechado() {
+        servico.sessao = null;
+        modelo.carregar();
     }
 
     @Test
     void semSessaoOCaixaAbreComOFundoInformado() {
-        modelo.carregar();
+        comCaixaFechado();
         assertThat(modelo.sessaoCaixaProperty().get()).isNull();
 
+        assertThat(modelo.confirmacaoDeAbertura("100,00"))
+                .contains("Confirma a abertura do caixa com fundo de troco de R$ 100,00?");
         modelo.abrirCaixa("100,00");
 
         assertThat(servico.chamadas).containsExactly("abrir 100.00");
@@ -290,13 +300,36 @@ class CaixaViewModelTest {
     }
 
     @Test
-    void naoFechaSemCaixaAbertoNemComValorFaltando() {
-        lerComanda42();
-        modelo.fechar();
-        assertThat(modelo.mensagemProperty().get()).contains("Abra o caixa");
+    void fundoDeTrocoEhObrigatorioParaAbrir() {
+        comCaixaFechado();
 
-        servico.sessao = sessao(BigDecimal.ZERO);
-        modelo.carregar();
+        assertThat(modelo.confirmacaoDeAbertura(" ")).isEmpty();
+        modelo.abrirCaixa("");
+
+        assertThat(servico.chamadas).isEmpty();
+        assertThat(modelo.mensagemProperty().get()).contains("fundo de troco");
+    }
+
+    @Test
+    void comOCaixaFechadoNenhumaOperacaoEhLiberada() {
+        comCaixaFechado();
+
+        lerComanda42();
+        modelo.selecionar(new ComandaResumo(COMANDA, 42, Instant.now(), 2, new BigDecimal("44.85")));
+        modelo.pagar(FormaPagamento.PIX);
+        modelo.fechar();
+        modelo.imprimirConferencia();
+
+        assertThat(modelo.comandaProperty().get()).isNull();
+        assertThat(servico.chamadas).isEmpty();
+        assertThat(saida.saidas).isEmpty();
+        assertThat(modelo.mensagemProperty().get())
+                .isEqualTo("Abra o caixa e confirme o fundo de troco antes de operar.");
+    }
+
+    @Test
+    void naoFechaComValorFaltando() {
+        lerComanda42();
         modelo.fechar();
         assertThat(modelo.mensagemProperty().get()).contains("Falta pagar R$ 44,85");
         assertThat(servico.chamadas).noneMatch(c -> c.startsWith("fechar"));

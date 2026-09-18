@@ -26,7 +26,9 @@ import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.Scene;
+import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
+import javafx.scene.control.ButtonType;
 import javafx.scene.control.CheckBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.ListCell;
@@ -39,6 +41,8 @@ import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
+import javafx.scene.layout.Region;
+import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 
 /**
@@ -65,9 +69,13 @@ public class TelaCaixa implements Tela {
     public TelaCaixa(CaixaViewModel modelo) {
         this.modelo = modelo;
         raiz.getStyleClass().add("tela-caixa");
-        raiz.setLeft(lateral());
-        raiz.setCenter(centro());
-        raiz.setRight(pagamento());
+        // Nada da operação funciona antes de abrir o caixa com o fundo de troco confirmado.
+        BorderPane operacao = new BorderPane();
+        operacao.setLeft(lateral());
+        operacao.setCenter(centro());
+        operacao.setRight(pagamento());
+        operacao.disableProperty().bind(modelo.sessaoCaixaProperty().isNull());
+        raiz.setCenter(new StackPane(operacao, painelDeAbertura()));
         raiz.setBottom(mensagem());
         raiz.sceneProperty().addListener((obs, antes, agora) -> {
             if (antes != null) {
@@ -115,14 +123,6 @@ public class TelaCaixa implements Tela {
                 .bind(Bindings.createStringBinding(
                         () -> descricao(modelo.sessaoCaixaProperty().get()), modelo.sessaoCaixaProperty()));
 
-        TextField fundo = new TextField("100,00");
-        Button abrir = new Button("Abrir caixa");
-        abrir.getStyleClass().add("accent");
-        abrir.setOnAction(e -> modelo.abrirCaixa(fundo.getText()));
-        VBox abertura = new VBox(6, new Label("Fundo de troco (R$)"), fundo, abrir);
-        abertura.visibleProperty().bind(modelo.sessaoCaixaProperty().isNull().and(modelo.carregadoProperty()));
-        abertura.managedProperty().bind(abertura.visibleProperty());
-
         Button sangria = new Button("Sangria");
         sangria.setOnAction(
                 e -> Dialogos.pedirValorEMotivo("Sangria", "").ifPresent(v -> modelo.sangria(v.valor(), v.motivo())));
@@ -148,10 +148,59 @@ public class TelaCaixa implements Tela {
         });
         VBox.setVgrow(abertas, Priority.ALWAYS);
 
-        VBox lateral = new VBox(10, secao("Caixa"), situacao, abertura, movimentos, secao("Comandas abertas"), abertas);
+        VBox lateral = new VBox(10, secao("Caixa"), situacao, movimentos, secao("Comandas abertas"), abertas);
         lateral.setPadding(new Insets(12));
         lateral.setPrefWidth(320);
         return lateral;
+    }
+
+    // ---- abertura do caixa ----
+
+    /** Por cima da operação enquanto o caixa estiver fechado: fundo de troco contado e confirmado. */
+    private Node painelDeAbertura() {
+        Label titulo = new Label("Caixa fechado");
+        titulo.getStyleClass().add("titulo-tela");
+        Label explicacao = new Label(
+                "Conte o dinheiro da gaveta e informe o fundo de troco. Nenhuma operação é liberada antes da abertura.");
+        explicacao.setWrapText(true);
+        TextField fundo = new TextField();
+        fundo.setPromptText("0,00");
+        fundo.getStyleClass().add("campo-valor");
+        Button abrir = new Button("Abrir caixa");
+        abrir.getStyleClass().addAll("accent", "botao-grande");
+        Runnable abrirComConfirmacao = () -> modelo.confirmacaoDeAbertura(fundo.getText())
+                .filter(pergunta -> new Alert(Alert.AlertType.CONFIRMATION, pergunta, ButtonType.YES, ButtonType.NO)
+                        .showAndWait()
+                        .filter(ButtonType.YES::equals)
+                        .isPresent())
+                .ifPresent(confirmado -> {
+                    modelo.abrirCaixa(fundo.getText());
+                    fundo.clear();
+                });
+        abrir.setOnAction(e -> abrirComConfirmacao.run());
+        fundo.setOnAction(e -> abrirComConfirmacao.run());
+
+        Label mensagem = new Label();
+        mensagem.textProperty().bind(modelo.mensagemProperty());
+        mensagem.getStyleClass().add("mensagem-erro");
+        mensagem.visibleProperty().bind(modelo.mensagemDeErroProperty());
+        mensagem.setWrapText(true);
+
+        VBox formulario = new VBox(12, titulo, explicacao, new Label("Fundo de troco (R$)"), fundo, abrir, mensagem);
+        formulario.setMaxWidth(460);
+        formulario.setMaxHeight(Region.USE_PREF_SIZE);
+        formulario.getStyleClass().addAll("formulario", "painel-abertura");
+        StackPane painel = new StackPane(formulario);
+        painel.getStyleClass().add("fundo-abertura");
+        painel.visibleProperty().bind(modelo.sessaoCaixaProperty().isNull().and(modelo.carregadoProperty()));
+        painel.visibleProperty().addListener((obs, antes, visivel) -> {
+            if (visivel) {
+                Platform.runLater(fundo::requestFocus);
+            } else {
+                Platform.runLater(campoComanda::requestFocus);
+            }
+        });
+        return painel;
     }
 
     // ---- centro: comanda ----

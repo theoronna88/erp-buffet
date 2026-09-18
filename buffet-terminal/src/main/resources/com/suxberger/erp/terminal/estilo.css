@@ -225,3 +225,14 @@
     -fx-text-fill: -color-fg-subtle;
     -fx-strikethrough: true;
 }
+
+/* Abertura do caixa: por cima da operação, que fica desabilitada. */
+.fundo-abertura {
+    -fx-background-color: rgba(0, 0, 0, 0.35);
+}
+
+.painel-abertura {
+    -fx-background-color: -color-bg-default;
+    -fx-background-radius: 12;
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.3), 16, 0, 0, 4);
+}

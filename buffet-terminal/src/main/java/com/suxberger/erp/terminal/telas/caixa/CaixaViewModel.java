@@ -140,7 +140,24 @@ public class CaixaViewModel {
 
     // ---- sessão de caixa ----
 
+    /**
+     * Texto da confirmação de abertura, ou vazio (com mensagem de erro) se o fundo não foi informado corretamente.
+     */
+    public Optional<String> confirmacaoDeAbertura(String fundo) {
+        if (fundo == null || fundo.isBlank()) {
+            erro("Conte o dinheiro da gaveta e informe o fundo de troco.");
+            return Optional.empty();
+        }
+        return valor(fundo)
+                .map(v -> "Confirma a abertura do caixa com fundo de troco de " + Formatos.dinheiro(v) + "?");
+    }
+
+    /** Abre o caixa com o fundo de troco já confirmado pelo operador. */
     public void abrirCaixa(String fundo) {
+        if (fundo == null || fundo.isBlank()) {
+            erro("Conte o dinheiro da gaveta e informe o fundo de troco.");
+            return;
+        }
         valor(fundo)
                 .ifPresent(valor -> tarefas.executar(
                         () -> servico.abrirCaixa(valor),
@@ -227,6 +244,10 @@ public class CaixaViewModel {
     // ---- comanda ----
 
     public void lerComanda() {
+        if (!caixaAberto()) {
+            numeroDigitado.set("");
+            return;
+        }
         String texto = numeroDigitado.get() == null ? "" : numeroDigitado.get().strip();
         numeroDigitado.set("");
         int numero;
@@ -240,6 +261,9 @@ public class CaixaViewModel {
     }
 
     public void selecionar(ComandaResumo resumo) {
+        if (!caixaAberto()) {
+            return;
+        }
         abrirComanda(resumo.numero());
     }
 
@@ -364,10 +388,6 @@ public class CaixaViewModel {
         if (atual == null || ocupado.get()) {
             return;
         }
-        if (sessaoCaixa.get() == null) {
-            erro("Abra o caixa antes de fechar comandas.");
-            return;
-        }
         if (atual.restante().signum() > 0) {
             erro("Falta pagar " + Formatos.dinheiro(atual.restante()) + ".");
             return;
@@ -472,7 +492,19 @@ public class CaixaViewModel {
                 saida::abrirGaveta, aberta -> {}, erro -> erro("Falha ao abrir a gaveta: " + erro.getMessage()));
     }
 
+    /** Nenhuma operação de caixa antes de abrir o caixa com o fundo de troco. */
+    private boolean caixaAberto() {
+        if (sessaoCaixa.get() == null) {
+            erro("Abra o caixa e confirme o fundo de troco antes de operar.");
+            return false;
+        }
+        return true;
+    }
+
     private Comanda exigirComanda() {
+        if (!caixaAberto()) {
+            return null;
+        }
         if (comanda.get() == null) {
             erro("Leia ou escolha uma comanda.");
         }

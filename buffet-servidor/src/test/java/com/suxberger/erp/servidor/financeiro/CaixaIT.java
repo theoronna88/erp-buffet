@@ -106,10 +106,21 @@ class CaixaIT {
     }
 
     @Test
-    void fecharComandaExigeCaixaAberto() {
+    void semCaixaAbertoNaoRecebeNaoDaDescontoNemFecha() {
         Comanda comanda = comandaDe44e85(numeroLivre());
-        pagar(comanda.id(), FormaPagamento.PIX, "44.85");
 
+        HttpResponse<String> pagamento = cliente.post(
+                "/api/v1/comandas/" + comanda.id() + "/pagamentos",
+                json.writeValueAsString(new RegistrarPagamento(FormaPagamento.PIX, new BigDecimal("44.85"))),
+                caixa.cabecalhosCom(
+                        Cabecalhos.IDEMPOTENCY_KEY, UUID.randomUUID().toString()));
+        HttpResponse<String> desconto = cliente.post(
+                "/api/v1/comandas/" + comanda.id() + "/desconto",
+                json.writeValueAsString(new AplicarDesconto(new BigDecimal("1.00"), "teste")),
+                caixa.cabecalhosCom(Cabecalhos.AUTORIZADOR_PIN, gerente.pin()));
+
+        assertThat(codigo(pagamento)).isEqualTo("CAIXA_FECHADO");
+        assertThat(codigo(desconto)).isEqualTo("CAIXA_FECHADO");
         assertThat(codigo(fechar(comanda.id(), UUID.randomUUID(), new FecharComanda(null, null))))
                 .isEqualTo("CAIXA_FECHADO");
     }
@@ -195,6 +206,7 @@ class CaixaIT {
 
     @Test
     void descontoExigeAutorizacao() {
+        abrirCaixa("0.00");
         Comanda comanda = comandaDe44e85(numeroLivre());
         String caminho = "/api/v1/comandas/" + comanda.id() + "/desconto";
         String corpo = json.writeValueAsString(new AplicarDesconto(new BigDecimal("4.85"), "Cliente frequente"));
