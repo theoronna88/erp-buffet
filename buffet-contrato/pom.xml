@@ -11,6 +11,11 @@
     <name>buffet-contrato</name>
     <description>Contrato entre servidor e terminal: DTOs (record), enums compartilhados e códigos de erro. Java puro.</description>
     <dependencies>
+        <!-- Só a API de anotações de validação (seção 9.4 do plano); quem valida é o servidor. -->
+        <dependency>
+            <groupId>jakarta.validation</groupId>
+            <artifactId>jakarta.validation-api</artifactId>
+        </dependency>
         <dependency>
             <groupId>org.junit.jupiter</groupId>
             <artifactId>junit-jupiter</artifactId>
