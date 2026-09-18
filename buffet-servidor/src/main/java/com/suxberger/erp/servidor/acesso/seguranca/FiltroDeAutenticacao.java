@@ -2,6 +2,7 @@ package com.suxberger.erp.servidor.acesso.seguranca;
 
 import com.suxberger.erp.contrato.api.Cabecalhos;
 import com.suxberger.erp.contrato.erro.CodigoErro;
+import com.suxberger.erp.servidor.acesso.sessao.SessaoService;
 import com.suxberger.erp.servidor.acesso.terminal.TerminalService;
 import com.suxberger.erp.servidor.plataforma.web.EscritorDeProblemas;
 import com.suxberger.erp.servidor.plataforma.web.Problemas;
@@ -23,10 +24,12 @@ import org.springframework.web.filter.OncePerRequestFilter;
 class FiltroDeAutenticacao extends OncePerRequestFilter {
 
     private final TerminalService terminais;
+    private final SessaoService sessoes;
     private final EscritorDeProblemas problemas;
 
-    FiltroDeAutenticacao(TerminalService terminais, EscritorDeProblemas problemas) {
+    FiltroDeAutenticacao(TerminalService terminais, SessaoService sessoes, EscritorDeProblemas problemas) {
         this.terminais = terminais;
+        this.sessoes = sessoes;
         this.problemas = problemas;
     }
 
@@ -51,9 +54,21 @@ class FiltroDeAutenticacao extends OncePerRequestFilter {
             return;
         }
         terminais.registrarContato(terminalId.get());
-        SecurityContextHolder.getContext()
-                .setAuthentication(new AutenticacaoDeTerminal(Identidade.soTerminal(terminalId.get())));
+        // Token ausente, expirado ou encerrado: segue só com o terminal; endpoints que exigem operador respondem
+        // SESSAO_NECESSARIA e o terminal volta ao login.
+        Identidade identidade = token(requisicao)
+                .flatMap(token -> sessoes.validar(terminalId.get(), token))
+                .map(o -> new Identidade(terminalId.get(), Optional.of(o.operadorId()), o.permissoes()))
+                .orElseGet(() -> Identidade.soTerminal(terminalId.get()));
+        SecurityContextHolder.getContext().setAuthentication(new AutenticacaoDeTerminal(identidade));
         cadeia.doFilter(requisicao, resposta);
+    }
+
+    private static Optional<String> token(HttpServletRequest requisicao) {
+        return Optional.ofNullable(requisicao.getHeader(Cabecalhos.AUTORIZACAO))
+                .filter(v -> v.startsWith(Cabecalhos.PREFIXO_BEARER))
+                .map(v -> v.substring(Cabecalhos.PREFIXO_BEARER.length()).strip())
+                .filter(t -> !t.isEmpty());
     }
 
     private static Optional<UUID> uuid(String texto) {

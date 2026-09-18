@@ -31,3 +31,11 @@ management:
     web:
       exposure:
         include: health
+
+buffet:
+  acesso:
+    # PIN do Administrador criado na primeira subida, se não houver operadores.
+    pin-inicial: ${BUFFET_PIN_INICIAL:}
+    validade-sessao: PT60M
+    tentativas-pin: 5
+    bloqueio-login: PT60S

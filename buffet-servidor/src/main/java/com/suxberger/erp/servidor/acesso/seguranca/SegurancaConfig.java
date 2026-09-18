@@ -1,5 +1,6 @@
 package com.suxberger.erp.servidor.acesso.seguranca;
 
+import com.suxberger.erp.servidor.acesso.sessao.SessaoService;
 import com.suxberger.erp.servidor.acesso.terminal.TerminalService;
 import com.suxberger.erp.servidor.plataforma.web.EscritorDeProblemas;
 import org.springframework.context.annotation.Bean;
@@ -19,11 +20,16 @@ class SegurancaConfig {
 
     @Bean
     SecurityFilterChain segurancaHttp(
-            HttpSecurity http, RespostasDeSeguranca respostas, TerminalService terminais, EscritorDeProblemas problemas)
+            HttpSecurity http,
+            RespostasDeSeguranca respostas,
+            TerminalService terminais,
+            SessaoService sessoes,
+            EscritorDeProblemas problemas)
             throws Exception {
         return http.csrf(csrf -> csrf.disable())
                 .sessionManagement(sessao -> sessao.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-                .addFilterBefore(new FiltroDeAutenticacao(terminais, problemas), AnonymousAuthenticationFilter.class)
+                .addFilterBefore(
+                        new FiltroDeAutenticacao(terminais, sessoes, problemas), AnonymousAuthenticationFilter.class)
                 .authorizeHttpRequests(requisicoes -> requisicoes
                         .requestMatchers("/actuator/health", "/actuator/health/**")
                         .permitAll()

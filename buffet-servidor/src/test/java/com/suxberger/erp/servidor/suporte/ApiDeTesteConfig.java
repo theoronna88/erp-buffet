@@ -4,6 +4,9 @@ import com.suxberger.erp.contrato.acesso.Permissao;
 import com.suxberger.erp.servidor.acesso.AcessoApi;
 import com.suxberger.erp.servidor.acesso.ExigePermissao;
 import com.suxberger.erp.servidor.acesso.SemOperador;
+import com.suxberger.erp.servidor.acesso.operador.OperadorService;
+import com.suxberger.erp.servidor.acesso.sessao.SessaoService;
+import com.suxberger.erp.servidor.acesso.terminal.PareamentoService;
 import java.util.Map;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
@@ -19,8 +22,8 @@ import org.springframework.web.bind.annotation.RestController;
 public class ApiDeTesteConfig {
 
     @Bean
-    AcessosDeTeste acessosDeTeste(com.suxberger.erp.servidor.acesso.terminal.PareamentoService pareamento) {
-        return new AcessosDeTeste(pareamento);
+    AcessosDeTeste acessosDeTeste(PareamentoService pareamento, OperadorService operadores, SessaoService sessoes) {
+        return new AcessosDeTeste(pareamento, operadores, sessoes);
     }
 
     /** Encontrado pela varredura de componentes (fica disponível em todos os contextos de teste). */
