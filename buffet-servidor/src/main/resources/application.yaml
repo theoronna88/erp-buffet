@@ -50,3 +50,6 @@ buffet:
   vendas:
     # Pesagem abaixo disso é recusada (a balança também tem o seu mínimo, na configuração do terminal).
     peso-minimo-gramas: 20
+  fiscal:
+    # desativado: registra a venda sem documento fiscal (NAO_EMITIDO) até a fase fiscal.
+    emissor: desativado

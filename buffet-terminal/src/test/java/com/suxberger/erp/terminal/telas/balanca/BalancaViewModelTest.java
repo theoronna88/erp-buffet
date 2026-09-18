@@ -267,10 +267,17 @@ public class BalancaViewModelTest {
                 numero,
                 StatusComanda.ABERTA,
                 Instant.now(),
+                null,
                 List.of(item),
+                List.of(),
                 item.valorTotal(),
                 BigDecimal.ZERO,
                 item.valorTotal(),
+                BigDecimal.ZERO,
+                item.valorTotal(),
+                BigDecimal.ZERO,
+                null,
+                null,
                 1);
     }
 
