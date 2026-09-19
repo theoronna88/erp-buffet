@@ -30,6 +30,7 @@ Para subir o sistema e testar à mão: `docs/como-testar.md`. Instalação no re
 ./mvnw spotless:apply         # formata o código (o build falha se não estiver formatado)
 ./mvnw clean verify           # antes de commitar mudanças no buffet-contrato (evita classes de teste antigas)
 infra/aceite/matar-no-fechamento.sh 0.02   # aceite: servidor morto no meio do fechamento não duplica
+./mvnw verify -pl buffet-servidor -Dcarga=true -Dit.test=CargaDoAlmocoIT   # aceite: pico do almoço (6 terminais, 600 comandas)
 
 # Servidor em desenvolvimento (PostgreSQL na porta 5442; mude com BUFFET_DB_PORTA)
 docker compose -f infra/docker-compose.dev.yml up -d --wait
