@@ -43,10 +43,24 @@ management:
     web:
       exposure:
         include: health
+  endpoint:
+    health:
+      # Detalhes (banco, disco, backup, licença) para o monitoramento (Zabbix pelo HTTP agent).
+      show-details: always
+      status:
+        # WARNING (backup atrasado, licença perto de vencer) aparece no JSON mas responde 200: os terminais e o
+        # instalador continuam vendo o servidor no ar. Só DOWN derruba.
+        order: DOWN, OUT_OF_SERVICE, WARNING, UP, UNKNOWN
+        http-mapping:
+          WARNING: 200
 
 buffet:
   # Fuso do restaurante: define o "dia" e a "hora" dos relatórios.
   fuso-horario: ${BUFFET_FUSO_HORARIO:America/Sao_Paulo}
+  backup:
+    # Pasta dos arquivos de backup (gravada pelo instalador); vazia: o health não confere o backup.
+    pasta: ${BUFFET_BACKUP_PASTA:}
+    horas-maximas: 26
   instalacao:
     # Definida pelo técnico ao instalar o servidor; exigida para parear terminais. Vazia: pareamento desativado.
     senha: ${BUFFET_SENHA_INSTALACAO:}

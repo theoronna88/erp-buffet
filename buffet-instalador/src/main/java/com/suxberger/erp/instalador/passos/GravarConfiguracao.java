@@ -47,6 +47,7 @@ public class GravarConfiguracao implements Passo {
                 buffet.instalacao.senha=%s
                 buffet.licenca.arquivo=%s
                 buffet.atualizacoes.pasta=%s
+                buffet.backup.pasta=%s
                 buffet.acesso.pin-inicial=%s
                 logging.file.name=%s
                 """.formatted(
@@ -58,6 +59,7 @@ public class GravarConfiguracao implements Passo {
                         escapar(r.senhaInstalacao()),
                         pastas.licenca().toString().replace('\\', '/'),
                         pastas.atualizacoes().toString().replace('\\', '/'),
+                        pastas.backup().toString().replace('\\', '/'),
                         r.pinAdministrador(),
                         pastas.logs().resolve("servidor.log").toString().replace('\\', '/'));
     }
