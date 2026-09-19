@@ -12,6 +12,11 @@ import javafx.scene.layout.VBox;
 public class TelaReconexao extends VBox {
 
     public TelaReconexao(MonitorConexao monitor) {
+        this(monitor, null);
+    }
+
+    /** @param alterarServidor ação do técnico para trocar o endereço do servidor (nula: sem o botão) */
+    public TelaReconexao(MonitorConexao monitor, Runnable alterarServidor) {
         Label titulo = new Label();
         titulo.getStyleClass().add("titulo");
         titulo.textProperty()
@@ -33,6 +38,13 @@ public class TelaReconexao extends VBox {
         progresso.setMaxSize(64, 64);
 
         getChildren().addAll(progresso, titulo, detalhe);
+        if (alterarServidor != null) {
+            javafx.scene.control.Button alterar =
+                    new javafx.scene.control.Button("O servidor mudou de nome? (técnico)");
+            alterar.getStyleClass().add("flat");
+            alterar.setOnAction(e -> alterarServidor.run());
+            getChildren().add(alterar);
+        }
         setAlignment(Pos.CENTER);
         setSpacing(24);
         getStyleClass().add("bloqueio");

@@ -89,6 +89,10 @@ Faça nesta ordem, parando no primeiro que falhar:
 5. **Queda**: pare o serviço **ErpBuffetServidor** (Serviços do Windows). Os terminais mostram *Servidor indisponível — reconectando…*. Inicie o serviço de novo: eles voltam sozinhos.
 6. **Reinício**: reinicie a máquina do servidor e confira que os dois serviços sobem sozinhos e os terminais reconectam.
 
+### O servidor mudou de nome ou de porta
+
+Não é preciso reinstalar nem parear de novo. No terminal, enquanto aparece *Servidor indisponível — reconectando…*, clique em **O servidor mudou de nome? (técnico)**, informe o nome novo (com `:porta` se não for 8080) e a senha de instalação. O terminal confere no servidor novo, grava o endereço e reinicia o aplicativo.
+
 ## 6. Backup e restauração
 
 - O backup roda nos horários escolhidos e grava `C:\ProgramData\ErpBuffet\backup\buffet-AAAAMMDD-HHMM.dump`. Arquivos mais velhos que o prazo são apagados sozinhos. Cada execução deixa uma linha em `backup.log`.

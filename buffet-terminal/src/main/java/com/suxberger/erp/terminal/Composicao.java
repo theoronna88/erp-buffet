@@ -33,6 +33,8 @@ import com.suxberger.erp.terminal.navegacao.Modulo;
 import com.suxberger.erp.terminal.navegacao.Navegador;
 import com.suxberger.erp.terminal.navegacao.Tela;
 import com.suxberger.erp.terminal.notificacoes.CentralDeNotificacoes;
+import com.suxberger.erp.terminal.pareamento.AlteracaoDeServidorViewModel;
+import com.suxberger.erp.terminal.pareamento.DialogoDeAlteracaoDeServidor;
 import com.suxberger.erp.terminal.pareamento.PareamentoViewModel;
 import com.suxberger.erp.terminal.pareamento.ServicoDePareamentoHttp;
 import com.suxberger.erp.terminal.pareamento.TelaPareamento;
@@ -78,6 +80,7 @@ import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Duration;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -212,7 +215,15 @@ class Composicao {
             Platform.runLater(() -> aplicar(recebida, navegador));
         }));
 
-        TelaReconexao reconexao = new TelaReconexao(monitor);
+        TelaReconexao reconexao = new TelaReconexao(
+                monitor,
+                () -> DialogoDeAlteracaoDeServidor.abrir(new AlteracaoDeServidorViewModel(
+                        configuracao,
+                        new ServicoDePareamentoHttp(json),
+                        tarefas,
+                        navegador.erros(),
+                        ArquivoDeConfiguracao::gravar,
+                        () -> Reinicio.reiniciar(List.of("--config=" + arquivo)))));
         monitor.estadoProperty().addListener((obs, antes, agora) -> {
             if (agora == EstadoConexao.CONECTADO) {
                 janela.removerCamada(JanelaPrincipal.CAMADA_RECONEXAO);
