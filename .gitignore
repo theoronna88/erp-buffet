@@ -43,3 +43,8 @@ ROTEIRO_ETAPAS.md
 # Chave privada de licenças: só com a empresa, nunca no repositório.
 *chave-privada*
 *.lic
+
+# Instalação Linux: senhas e licença do restaurante ficam só na máquina.
+infra/linux/.env
+infra/linux/config/
+infra/linux/atualizacoes/

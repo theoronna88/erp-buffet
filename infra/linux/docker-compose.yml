@@ -1,0 +1,77 @@
+# ERP Buffet no Linux (opção A, seção 14.1 do plano): banco, servidor e backup, voltando sozinhos após reinício.
+# Preparar uma vez: infra/linux/preparar.sh   (gera o .env com as senhas e pede a licença)
+# Subir:            docker compose -f infra/linux/docker-compose.yml up -d --build
+name: erp-buffet
+
+services:
+  postgres:
+    image: postgres:17
+    restart: always
+    environment:
+      POSTGRES_DB: buffet
+      POSTGRES_USER: buffet
+      POSTGRES_PASSWORD: ${BUFFET_DB_SENHA:?rode preparar.sh}
+      TZ: America/Sao_Paulo
+    volumes:
+      - banco:/var/lib/postgresql/data
+    # Sem "ports": o banco só é acessível pela rede interna do compose.
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U buffet -d buffet"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  servidor:
+    build:
+      context: ../..
+      dockerfile: infra/linux/Dockerfile
+    image: erp-buffet/servidor
+    restart: always
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      BUFFET_DB_URL: jdbc:postgresql://postgres:5432/buffet
+      BUFFET_DB_USUARIO: buffet
+      BUFFET_DB_SENHA: ${BUFFET_DB_SENHA}
+      BUFFET_SENHA_INSTALACAO: ${BUFFET_SENHA_INSTALACAO:?rode preparar.sh}
+      BUFFET_PIN_INICIAL: ${BUFFET_PIN_INICIAL:?rode preparar.sh}
+      BUFFET_LICENCA_ARQUIVO: /config/licenca.lic
+      BUFFET_BACKUP_PASTA: /backup
+      BUFFET_ATUALIZACOES_PASTA: /atualizacoes
+      TZ: America/Sao_Paulo
+    ports:
+      - "${BUFFET_PORTA:-8080}:8080"
+    volumes:
+      - ./config:/config:ro
+      - ./atualizacoes:/atualizacoes:ro
+      - backup:/backup:ro
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fs http://localhost:8080/actuator/health > /dev/null"]
+      interval: 15s
+      timeout: 5s
+      start_period: 90s
+      retries: 4
+
+  backup:
+    image: postgres:17
+    restart: always
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      PGHOST: postgres
+      PGUSER: buffet
+      PGPASSWORD: ${BUFFET_DB_SENHA}
+      PGDATABASE: buffet
+      HORARIOS: ${BUFFET_BACKUP_HORARIOS:-15:30 23:30}
+      DIAS: ${BUFFET_BACKUP_DIAS:-30}
+      TZ: America/Sao_Paulo
+    volumes:
+      - backup:/backup
+      - ./backup.sh:/backup.sh:ro
+    entrypoint: ["bash", "/backup.sh"]
+
+volumes:
+  banco:
+  backup:

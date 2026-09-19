@@ -117,3 +117,38 @@ Execute a versão nova do instalador na mesma máquina. Ele reconhece a instala�
 | Terminal: senha de instalação incorreta | Depois de 5 erros seguidos, a máquina fica bloqueada por 5 minutos |
 | Terminal: limite da licença | Revogue um terminal que não é mais usado (Terminais e hardware) ou peça uma licença com mais terminais |
 | Terminais bloqueados: licença | A licença venceu. Instale a renovada pela própria tela de bloqueio (**Instalar licença…**, com o PIN do Suporte ou do Gerente) |
+
+## 9. Servidor em Linux (Docker Compose)
+
+Alternativa ao Windows para quem administra por SSH. O mesmo servidor, com PostgreSQL e backup em contêineres, voltando sozinhos após reinício. Precisa de Docker com o plugin Compose.
+
+```bash
+git clone … erp-buffet && cd erp-buffet
+./mvnw -q -DskipTests package                  # gera o jar do servidor
+infra/linux/preparar.sh                        # senha de instalação, PIN, porta e licença; gera o .env com a senha do banco
+docker compose -f infra/linux/docker-compose.yml up -d --build
+curl localhost:8080/actuator/health
+```
+
+- O banco não expõe porta: só o servidor fala com ele, pela rede interna do Compose.
+- Backups no volume `backup`, nos horários de `BUFFET_BACKUP_HORARIOS` (padrão `15:30 23:30`), guardados por `BUFFET_BACKUP_DIAS` (padrão 30). Para copiar para fora: `docker compose -f infra/linux/docker-compose.yml cp backup:/backup ./copia-backup`.
+- Restaurar: `infra/linux/restaurar.sh buffet-AAAAMMDD-HHMM.dump`.
+- Atualizações dos terminais: coloque o `ErpBuffet-Terminal-<versão>.exe` em `infra/linux/atualizacoes/`.
+- Nome na rede: instale o Avahi e use `nome-do-servidor.local` nos terminais, ou cadastre o nome no DNS do roteador (seção 14.1 do plano).
+
+## 10. HTTPS (opcional)
+
+Por padrão a comunicação é HTTP na rede local do restaurante. Para cifrar:
+
+1. Gere um certificado para o nome do servidor (da CA da empresa, ou autoassinado):
+   `keytool -genkeypair -alias buffet -keyalg EC -storetype PKCS12 -keystore buffet.p12 -validity 3650 -dname "CN=BUFFET-SERVIDOR" -ext "SAN=dns:BUFFET-SERVIDOR"`
+2. No `servidor.properties` (ou no `.env` do Linux, como variáveis `SERVER_SSL_*`):
+   ```properties
+   server.ssl.enabled=true
+   server.ssl.key-store=C:/ProgramData/ErpBuffet/servidor/buffet.p12
+   server.ssl.key-store-password=...
+   ```
+   e reinicie o serviço **ErpBuffetServidor**.
+3. Em cada terminal, se o certificado for autoassinado, importe-o em *Autoridades de Certificação Raiz Confiáveis* do Windows. O aplicativo confia nos certificados do Windows.
+4. Nos terminais já pareados, troque o endereço para `https://BUFFET-SERVIDOR:8080` pela tela de reconexão (**O servidor mudou de nome?**). Nos novos, informe `https://…` no pareamento.
+

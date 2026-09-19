@@ -40,6 +40,7 @@ jpackage --type exe \
   --input buffet-terminal/target/libs \
   --main-jar buffet-terminal-"$VERSAO_POM".jar \
   --main-class com.suxberger.erp.terminal.Principal \
+  --java-options "-Djavax.net.ssl.trustStoreType=Windows-ROOT" \
   --win-menu --win-menu-group "ERP Buffet" --win-shortcut --win-dir-chooser \
   --win-upgrade-uuid 6f1c2a52-8e0b-4d3e-9a57-3b8f0e2c41d7 \
   --dest "$TRABALHO/terminal"
