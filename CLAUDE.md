@@ -19,7 +19,7 @@ Os dois estão no `.gitignore` e não devem ser commitados nem movidos para `doc
 | `buffet-terminal` | Aplicativo JavaFX, cliente puro do servidor |
 | `buffet-instalador` | Assistente de instalação do servidor no Windows (JavaFX): PostgreSQL embutido, serviço, firewall, backup. Fora do Windows roda em simulação (`~/erp-instalador-simulacao`) |
 
-Para subir o sistema e testar à mão: `docs/como-testar.md`.
+Para subir o sistema e testar à mão: `docs/como-testar.md`. Instalação no restaurante (Windows): `docs/instalacao.md`; instaladores gerados pelo workflow **Instaladores** (`.github/workflows/instaladores.yml`, runner Windows).
 
 ## Comandos
 
