@@ -17,6 +17,7 @@ Os dois estão no `.gitignore` e não devem ser commitados nem movidos para `doc
 | `buffet-hardware` | Balança, impressoras, gaveta: interfaces + implementações reais e simuladas. Java puro |
 | `buffet-servidor` | Spring Boot 4.1.1, monólito modular (Spring Modulith), PostgreSQL |
 | `buffet-terminal` | Aplicativo JavaFX, cliente puro do servidor |
+| `buffet-instalador` | Assistente de instalação do servidor no Windows (JavaFX): PostgreSQL embutido, serviço, firewall, backup. Fora do Windows roda em simulação (`~/erp-instalador-simulacao`) |
 
 Para subir o sistema e testar à mão: `docs/como-testar.md`.
 

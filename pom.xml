@@ -23,6 +23,7 @@
         <module>buffet-hardware</module>
         <module>buffet-servidor</module>
         <module>buffet-terminal</module>
+        <module>buffet-instalador</module>
     </modules>
 
     <properties>
