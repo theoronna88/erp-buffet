@@ -3,6 +3,7 @@ package com.suxberger.erp.servidor.acesso.sessao;
 import com.suxberger.erp.contrato.acesso.Login;
 import com.suxberger.erp.contrato.acesso.Sessao;
 import com.suxberger.erp.servidor.acesso.AcessoApi;
+import com.suxberger.erp.servidor.acesso.LiberadoSemLicenca;
 import com.suxberger.erp.servidor.acesso.SemOperador;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -16,6 +17,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 @RequestMapping("/api/v1/sessoes")
+@LiberadoSemLicenca
 class SessaoController {
 
     private final SessaoService servico;

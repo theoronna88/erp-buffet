@@ -53,7 +53,7 @@ public class Instalacao {
                 Integer.parseInt(configuracao.getProperty("server.port", String.valueOf(Respostas.PORTA_PADRAO))),
                 "",
                 "",
-                Integer.parseInt(configuracao.getProperty("buffet.licenca.maximo-terminais", "0")),
+                "",
                 Respostas.BACKUP_PADRAO,
                 30);
     }

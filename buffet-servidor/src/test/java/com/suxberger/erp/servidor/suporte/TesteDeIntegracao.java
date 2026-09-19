@@ -16,7 +16,11 @@ import org.springframework.context.annotation.Import;
 @Retention(RetentionPolicy.RUNTIME)
 @SpringBootTest(
         webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
-        properties = {"buffet.acesso.custo-bcrypt=4", "buffet.instalacao.senha=" + TesteDeIntegracao.SENHA_INSTALACAO})
+        properties = {
+            "buffet.acesso.custo-bcrypt=4",
+            "buffet.licenca.exigir=false",
+            "buffet.instalacao.senha=" + TesteDeIntegracao.SENHA_INSTALACAO
+        })
 @Import({TestcontainersConfiguration.class, SegurancaDeTesteConfig.class, ApiDeTesteConfig.class})
 public @interface TesteDeIntegracao {
 

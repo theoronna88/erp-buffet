@@ -8,8 +8,9 @@ import com.suxberger.erp.instalador.Respostas;
 import java.time.LocalDate;
 
 /**
- * Grava o {@code servidor.properties} (banco, porta, senha de instalação, licença, PIN do Administrador e logs) e o
- * arquivo de senha do backup, os dois legíveis só pelo sistema e pelos administradores.
+ * Grava o arquivo de licença, o {@code servidor.properties} (banco, porta, senha de instalação, licença, PIN do
+ * Administrador e logs) e o arquivo de senha do backup; os dois últimos legíveis só pelo sistema e pelos administradores.
+ * O servidor instala a licença do arquivo na primeira subida.
  */
 public class GravarConfiguracao implements Passo {
 
@@ -22,6 +23,7 @@ public class GravarConfiguracao implements Passo {
     public void executar(Contexto contexto) {
         Pastas pastas = contexto.pastas();
         Arquivos.criarPasta(pastas.logs());
+        Arquivos.gravar(pastas.licenca(), contexto.respostas().licenca().strip() + "\n");
         Arquivos.gravar(pastas.arquivoDeConfiguracao(), conteudo(contexto));
         Arquivos.protegerSegredo(contexto, pastas.arquivoDeConfiguracao());
         Arquivos.gravar(
@@ -43,7 +45,7 @@ public class GravarConfiguracao implements Passo {
                 spring.datasource.username=buffet
                 spring.datasource.password=%s
                 buffet.instalacao.senha=%s
-                buffet.licenca.maximo-terminais=%d
+                buffet.licenca.arquivo=%s
                 buffet.acesso.pin-inicial=%s
                 logging.file.name=%s
                 """.formatted(
@@ -53,7 +55,7 @@ public class GravarConfiguracao implements Passo {
                         contexto.portaDoBanco(),
                         contexto.senhaDoBuffet(),
                         escapar(r.senhaInstalacao()),
-                        r.terminaisLicenca(),
+                        pastas.licenca().toString().replace('\\', '/'),
                         r.pinAdministrador(),
                         pastas.logs().resolve("servidor.log").toString().replace('\\', '/'));
     }

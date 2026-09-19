@@ -28,6 +28,9 @@ import com.suxberger.erp.terminal.hardware.ExecutorDeTestes;
 import com.suxberger.erp.terminal.hardware.FabricaPadrao;
 import com.suxberger.erp.terminal.hardware.GerenciadorHardware;
 import com.suxberger.erp.terminal.impressao.Layouts;
+import com.suxberger.erp.terminal.licenca.LicencaViewModel;
+import com.suxberger.erp.terminal.licenca.ServicoDeLicencaHttp;
+import com.suxberger.erp.terminal.licenca.TelaLicencaVencida;
 import com.suxberger.erp.terminal.navegacao.JanelaPrincipal;
 import com.suxberger.erp.terminal.navegacao.Modulo;
 import com.suxberger.erp.terminal.navegacao.Navegador;
@@ -243,6 +246,31 @@ class Composicao {
                         + ") e aguarda a sua aprovação: menu \"Aprovações de caixa\" ou no terminal do caixa.");
             }
         });
+        // Licença: consulta ao conectar, quando o servidor avisa e a cada 30 minutos (o dia vira).
+        LicencaViewModel licenca = new LicencaViewModel(
+                new ServicoDeLicencaHttp(api),
+                tarefas,
+                navegador.erros(),
+                () -> Dialogos.pedirPin("Instalar licença (PIN do suporte ou da gerência)"));
+        TelaLicencaVencida bloqueio = new TelaLicencaVencida(licenca);
+        licenca.situacaoProperty().addListener((obs, antes, agora) -> {
+            if (agora != null && agora.bloqueada()) {
+                janela.mostrarCamada(JanelaPrincipal.CAMADA_LICENCA, bloqueio);
+            } else {
+                janela.removerCamada(JanelaPrincipal.CAMADA_LICENCA);
+            }
+            if (agora != null && agora.avisar()) {
+                janela.mostrarAviso(agora.mensagem());
+            }
+        });
+        monitor.estadoProperty().addListener((obs, antes, agora) -> {
+            if (agora == EstadoConexao.CONECTADO) {
+                licenca.consultar();
+            }
+        });
+        notificacoes.assinar(TipoMensagem.LICENCA_ALTERADA, mensagem -> licenca.consultar());
+        agendador.scheduleAtFixedRate(licenca::consultar, 30, 30, TimeUnit.MINUTES);
+
         // Teste de hardware pedido pelo técnico de outra máquina: executa aqui e devolve, sem depender de operador.
         ExecutorDeTestes executorDeTestes = new ExecutorDeTestes(hardware, () -> nomeDoTerminal, Duration.ofSeconds(5));
         notificacoes.assinar(TipoMensagem.TESTE_HARDWARE_SOLICITADO, mensagem -> {

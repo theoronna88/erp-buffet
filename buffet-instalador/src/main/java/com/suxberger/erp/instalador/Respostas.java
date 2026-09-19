@@ -10,7 +10,8 @@ import java.util.List;
  * @param porta em que os terminais se conectam ao servidor
  * @param senhaInstalacao exigida para parear terminais (fica com o técnico)
  * @param pinAdministrador PIN do primeiro operador (Gerente e Suporte), trocado depois pela gerência
- * @param terminaisLicenca terminais ativos permitidos (0 = sem limite)
+ * @param licenca conteúdo do arquivo de licença emitido pela empresa (já conferido pelo assistente; vazio na
+ *     atualização, que mantém a licença instalada)
  * @param horariosDeBackup horários diários do backup do banco
  * @param diasDeBackup por quantos dias os arquivos de backup ficam guardados
  */
@@ -19,7 +20,7 @@ public record Respostas(
         int porta,
         String senhaInstalacao,
         String pinAdministrador,
-        int terminaisLicenca,
+        String licenca,
         List<LocalTime> horariosDeBackup,
         int diasDeBackup) {
 
@@ -43,8 +44,8 @@ public record Respostas(
         if (pinAdministrador == null || !pinAdministrador.matches("\\d{4,6}")) {
             problemas.add("O PIN do Administrador precisa ter de 4 a 6 dígitos.");
         }
-        if (terminaisLicenca < 0) {
-            problemas.add("O número de terminais da licença não pode ser negativo.");
+        if (licenca == null || licenca.isBlank()) {
+            problemas.add("Escolha o arquivo de licença do restaurante.");
         }
         if (horariosDeBackup == null || horariosDeBackup.isEmpty()) {
             problemas.add("Escolha ao menos um horário de backup.");

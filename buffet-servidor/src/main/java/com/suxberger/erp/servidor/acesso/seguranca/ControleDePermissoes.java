@@ -3,7 +3,10 @@ package com.suxberger.erp.servidor.acesso.seguranca;
 import com.suxberger.erp.contrato.acesso.Permissao;
 import com.suxberger.erp.contrato.api.Cabecalhos;
 import com.suxberger.erp.contrato.erro.CodigoErro;
+import com.suxberger.erp.contrato.licenca.SituacaoLicenca;
 import com.suxberger.erp.servidor.acesso.ExigePermissao;
+import com.suxberger.erp.servidor.acesso.LiberadoSemLicenca;
+import com.suxberger.erp.servidor.acesso.LicencaApi;
 import com.suxberger.erp.servidor.acesso.SemOperador;
 import com.suxberger.erp.servidor.acesso.sessao.SessaoService;
 import com.suxberger.erp.servidor.plataforma.ErroNegocioException;
@@ -26,16 +29,27 @@ import org.springframework.web.servlet.HandlerInterceptor;
 class ControleDePermissoes implements HandlerInterceptor {
 
     private final SessaoService sessoes;
+    private final LicencaApi licenca;
 
-    ControleDePermissoes(SessaoService sessoes) {
+    ControleDePermissoes(SessaoService sessoes, LicencaApi licenca) {
         this.sessoes = sessoes;
+        this.licenca = licenca;
     }
 
     @Override
     public boolean preHandle(HttpServletRequest requisicao, HttpServletResponse resposta, Object handler) {
         if (!(handler instanceof HandlerMethod metodo)
-                || !requisicao.getRequestURI().startsWith("/api/")
-                || metodo.hasMethodAnnotation(Publico.class)) {
+                || !requisicao.getRequestURI().startsWith("/api/")) {
+            return true;
+        }
+        // Licença vencida: nada opera, nem o pareamento, até instalar a licença nova.
+        if (!anotado(metodo, LiberadoSemLicenca.class)) {
+            SituacaoLicenca situacao = licenca.situacao();
+            if (situacao.bloqueada()) {
+                throw new ErroNegocioException(CodigoErro.LICENCA_VENCIDA, situacao.mensagem());
+            }
+        }
+        if (metodo.hasMethodAnnotation(Publico.class)) {
             return true;
         }
         Identidade identidade = AcessoDaRequisicao.identidade()

@@ -6,7 +6,15 @@ import com.suxberger.erp.instalador.Instalacao;
 import com.suxberger.erp.instalador.Passo;
 import com.suxberger.erp.instalador.Pastas;
 import com.suxberger.erp.instalador.Respostas;
+import com.suxberger.erp.licenca.ArquivoDeLicenca;
+import com.suxberger.erp.licenca.Licenca;
+import com.suxberger.erp.licenca.LicencaInvalida;
+import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
+import java.security.PublicKey;
+import java.time.Clock;
+import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
@@ -54,7 +62,7 @@ public class AssistenteViewModel {
     public final StringProperty confirmacaoDaSenha = new SimpleStringProperty("");
     public final StringProperty pin = new SimpleStringProperty("");
     public final StringProperty confirmacaoDoPin = new SimpleStringProperty("");
-    public final StringProperty terminais = new SimpleStringProperty("0");
+    public final StringProperty arquivoDeLicenca = new SimpleStringProperty("");
     public final StringProperty primeiroBackup = new SimpleStringProperty("15:30");
     public final StringProperty segundoBackup = new SimpleStringProperty("23:30");
     public final StringProperty diasDeBackup = new SimpleStringProperty("30");
@@ -72,9 +80,21 @@ public class AssistenteViewModel {
     private final Executor naTela;
     private final boolean atualizacao;
     private Respostas respostas;
+    private Licenca licenca;
+
+    private final PublicKey chaveDaEmpresa;
+    private final Clock relogio;
 
     public AssistenteViewModel(
-            Pastas pastas, FabricaDeContexto contextos, String versao, Executor fundo, Executor naTela) {
+            Pastas pastas,
+            FabricaDeContexto contextos,
+            String versao,
+            Executor fundo,
+            Executor naTela,
+            PublicKey chaveDaEmpresa,
+            Clock relogio) {
+        this.chaveDaEmpresa = chaveDaEmpresa;
+        this.relogio = relogio;
         this.pastas = pastas;
         this.contextos = contextos;
         this.versao = versao;
@@ -199,8 +219,7 @@ public class AssistenteViewModel {
 
     private Respostas ler(List<String> problemas) {
         int portaLida = numero(porta.get(), "A porta precisa ser um número.", problemas);
-        int terminaisLidos =
-                numero(terminais.get(), "Terminais da licença: informe um número (0 = sem limite).", problemas);
+        String conteudoDaLicenca = lerLicenca(problemas);
         int diasLidos = numero(diasDeBackup.get(), "Dias de backup: informe um número.", problemas);
         List<LocalTime> horarios = new ArrayList<>();
         for (String texto : List.of(primeiroBackup.get(), segundoBackup.get())) {
@@ -221,9 +240,40 @@ public class AssistenteViewModel {
                 portaLida,
                 senha.get(),
                 pin.get(),
-                terminaisLidos,
+                conteudoDaLicenca,
                 horarios,
                 diasLidos);
+    }
+
+    /** Lê o arquivo escolhido e confere a assinatura da empresa e a validade. */
+    private String lerLicenca(List<String> problemas) {
+        String caminho =
+                arquivoDeLicenca.get() == null ? "" : arquivoDeLicenca.get().strip();
+        if (caminho.isEmpty()) {
+            problemas.add("Escolha o arquivo de licença do restaurante (enviado pela empresa).");
+            return "";
+        }
+        try {
+            String conteudo = Files.readString(Path.of(caminho));
+            Licenca lida = ArquivoDeLicenca.ler(conteudo, chaveDaEmpresa);
+            if (lida.situacao(LocalDate.now(relogio)) == Licenca.Situacao.VENCIDA) {
+                problemas.add(
+                        "A licença escolhida já está vencida (" + lida.validaAte() + "). Peça uma renovada à empresa.");
+                return "";
+            }
+            licenca = lida;
+            return conteudo;
+        } catch (IOException e) {
+            problemas.add("Não foi possível ler o arquivo de licença: " + e.getMessage());
+        } catch (LicencaInvalida e) {
+            problemas.add(e.getMessage());
+        }
+        return "";
+    }
+
+    /** A licença conferida, para a página de confirmação (nula na atualização). */
+    public Licenca licenca() {
+        return licenca;
     }
 
     private static int numero(String texto, String mensagem, List<String> problemas) {

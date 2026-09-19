@@ -41,7 +41,9 @@ public class AplicacaoInstalador extends Application {
                         configuracao.simulacao()),
                 configuracao.versao(),
                 Executors.newVirtualThreadPerTaskExecutor(),
-                Platform::runLater);
+                Platform::runLater,
+                com.suxberger.erp.licenca.Chaves.publicaDaEmpresa(),
+                java.time.Clock.systemDefaultZone());
 
         janela.setTitle((configuracao.simulacao() ? "[SIMULAÇÃO] " : "") + "Instalador do servidor ERP Buffet");
         janela.setScene(new Scene((javafx.scene.Parent) new TelaAssistente(modelo[0]).raiz(), 760, 620));

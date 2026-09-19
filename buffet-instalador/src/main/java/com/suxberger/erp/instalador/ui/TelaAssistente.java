@@ -73,7 +73,7 @@ public class TelaAssistente {
                         • backup automático do banco em horários agendados.
 
                         Tenha em mãos: o nome do restaurante, a senha de instalação que você vai usar para
-                        parear os terminais, o PIN do Administrador e quantos terminais a licença permite.
+                        parear os terminais, o PIN do Administrador e o arquivo de licença enviado pela empresa.
 
                         Recomendado: nome fixo para esta máquina (ex.: BUFFET-SERVIDOR), SSD e nobreak.""");
         texto.setWrapText(true);
@@ -95,7 +95,19 @@ public class TelaAssistente {
         campos.addRow(linha++, rotulo("Repita a senha"), senha(modelo.confirmacaoDaSenha, ""));
         campos.addRow(linha++, rotulo("PIN do Administrador"), senha(modelo.pin, "4 a 6 dígitos"));
         campos.addRow(linha++, rotulo("Repita o PIN"), senha(modelo.confirmacaoDoPin, ""));
-        campos.addRow(linha++, rotulo("Terminais da licença"), texto(modelo.terminais, "0 = sem limite"));
+        TextField licenca = texto(modelo.arquivoDeLicenca, "Arquivo .lic enviado pela empresa");
+        Button procurar = new Button("Procurar…");
+        procurar.setOnAction(e -> {
+            javafx.stage.FileChooser escolha = new javafx.stage.FileChooser();
+            escolha.setTitle("Arquivo de licença do ERP Buffet");
+            escolha.getExtensionFilters()
+                    .add(new javafx.stage.FileChooser.ExtensionFilter("Licença do ERP Buffet", "*.lic"));
+            java.io.File arquivo = escolha.showOpenDialog(raiz.getScene().getWindow());
+            if (arquivo != null) {
+                modelo.arquivoDeLicenca.set(arquivo.getAbsolutePath());
+            }
+        });
+        campos.addRow(linha++, rotulo("Licença"), new HBox(8, licenca, procurar));
         campos.addRow(
                 linha++,
                 rotulo("Backup diário às"),
@@ -131,7 +143,7 @@ public class TelaAssistente {
                         : """
                         Restaurante: %s
                         Porta do servidor: %d
-                        Terminais da licença: %s
+                        Licença: %s
                         Backup diário: %s, guardado por %d dias
 
                         Programas em: %s
@@ -139,7 +151,7 @@ public class TelaAssistente {
                         """.formatted(
                                         r.restaurante(),
                                         r.porta(),
-                                        r.terminaisLicenca() == 0 ? "sem limite" : String.valueOf(r.terminaisLicenca()),
+                                        descricaoDaLicenca(),
                                         String.join(
                                                 " e ",
                                                 r.horariosDeBackup().stream()
@@ -239,6 +251,16 @@ public class TelaAssistente {
         fechar.getStyleClass().add("accent");
         fechar.setOnAction(e -> javafx.application.Platform.exit());
         return pagina(new VBox(16, dados, texto), rodape(copiar, fechar));
+    }
+
+    private String descricaoDaLicenca() {
+        com.suxberger.erp.licenca.Licenca licenca = modelo.licenca();
+        return licenca == null
+                ? ""
+                : licenca.restaurante() + ", "
+                        + (licenca.terminais() == 0 ? "terminais sem limite" : licenca.terminais() + " terminais")
+                        + ", válida até "
+                        + licenca.validaAte().format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy"));
     }
 
     private Node pagina(Node conteudo, Node rodape) {

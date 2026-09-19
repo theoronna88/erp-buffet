@@ -26,6 +26,9 @@ class PareamentoIT {
     private PareamentoService pareamento;
 
     @Autowired
+    private com.suxberger.erp.servidor.acesso.licenca.ServicoDeLicenca licenca;
+
+    @Autowired
     private TerminalService terminais;
 
     @Autowired
@@ -101,7 +104,7 @@ class PareamentoIT {
     void licencaLimitaOsTerminaisNovosMasNaoASubstituicao() {
         CredenciaisTerminal existente = parear(SENHA_INSTALACAO, "Balança", null, origem());
         int limite = (int) repositorio.countByAtivoTrue();
-        ReflectionTestUtils.setField(pareamento, "maximoTerminais", limite);
+        ReflectionTestUtils.setField(licenca, "maximoSemLicenca", limite);
         try {
             assertThatThrownBy(() -> parear(SENHA_INSTALACAO, "Caixa extra", null, origem()))
                     .satisfies(codigo(CodigoErro.LIMITE_DE_TERMINAIS));
@@ -109,7 +112,7 @@ class PareamentoIT {
                             .terminalId())
                     .isEqualTo(existente.terminalId());
         } finally {
-            ReflectionTestUtils.setField(pareamento, "maximoTerminais", 0);
+            ReflectionTestUtils.setField(licenca, "maximoSemLicenca", 0);
         }
     }
 

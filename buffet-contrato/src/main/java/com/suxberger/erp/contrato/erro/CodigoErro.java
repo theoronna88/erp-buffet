@@ -68,7 +68,12 @@ public enum CodigoErro {
     // Estoque e produção
     INSUMO_INVALIDO(422),
     FICHA_TECNICA_INVALIDA(422),
-    PRODUCAO_INVALIDA(422);
+    PRODUCAO_INVALIDA(422),
+
+    // Licença
+    /** Licença vencida ou ausente: nenhum terminal opera até instalar uma licença válida. */
+    LICENCA_VENCIDA(403),
+    LICENCA_INVALIDA(422);
 
     private final int statusHttp;
 

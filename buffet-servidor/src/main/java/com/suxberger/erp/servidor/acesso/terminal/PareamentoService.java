@@ -4,6 +4,7 @@ import com.suxberger.erp.contrato.acesso.CredenciaisTerminal;
 import com.suxberger.erp.contrato.acesso.ParearTerminal;
 import com.suxberger.erp.contrato.acesso.TerminalCadastrado;
 import com.suxberger.erp.contrato.erro.CodigoErro;
+import com.suxberger.erp.servidor.acesso.LicencaApi;
 import com.suxberger.erp.servidor.plataforma.ErroNegocioException;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -42,7 +43,7 @@ public class PareamentoService {
     private final ApplicationEventPublisher eventos;
     private final Clock relogio;
     private final String senhaInstalacao;
-    private final int maximoTerminais;
+    private final LicencaApi licenca;
     private final int tentativasPermitidas;
     private final Duration bloqueio;
     private final Map<String, Tentativas> tentativasPorOrigem = new ConcurrentHashMap<>();
@@ -52,14 +53,14 @@ public class PareamentoService {
             ApplicationEventPublisher eventos,
             Clock relogio,
             @Value("${buffet.instalacao.senha:}") String senhaInstalacao,
-            @Value("${buffet.licenca.maximo-terminais:0}") int maximoTerminais,
+            LicencaApi licenca,
             @Value("${buffet.instalacao.tentativas:5}") int tentativasPermitidas,
             @Value("${buffet.instalacao.bloqueio:PT5M}") Duration bloqueio) {
         this.terminais = terminais;
         this.eventos = eventos;
         this.relogio = relogio;
         this.senhaInstalacao = senhaInstalacao;
-        this.maximoTerminais = maximoTerminais;
+        this.licenca = licenca;
         this.tentativasPermitidas = tentativasPermitidas;
         this.bloqueio = bloqueio;
     }
@@ -108,6 +109,7 @@ public class PareamentoService {
     }
 
     private void exigirVagaNaLicenca() {
+        int maximoTerminais = licenca.maximoTerminais();
         if (maximoTerminais > 0 && terminais.countByAtivoTrue() >= maximoTerminais) {
             throw new ErroNegocioException(
                     CodigoErro.LIMITE_DE_TERMINAIS,

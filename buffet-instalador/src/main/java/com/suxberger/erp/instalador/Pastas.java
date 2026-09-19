@@ -48,6 +48,11 @@ public record Pastas(Path programa, Path dados) {
         return configuracao().resolve("servidor.properties");
     }
 
+    /** Licença do restaurante, instalada pelo servidor na primeira subida. */
+    public Path licenca() {
+        return configuracao().resolve("licenca.lic");
+    }
+
     /** Senha do banco para o backup ({@code PGPASSFILE}), protegida como a configuração. */
     public Path senhaDoBackup() {
         return configuracao().resolve("backup.pgpass");

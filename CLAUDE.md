@@ -14,6 +14,7 @@ Os dois estão no `.gitignore` e não devem ser commitados nem movidos para `doc
 | Módulo | Conteúdo |
 |--------|----------|
 | `buffet-contrato` | DTOs (`record`), enums e códigos de erro compartilhados. Java puro |
+| `buffet-licenca` | Licença do restaurante: arquivo assinado (Ed25519), verificação e ferramenta de emissão da empresa (`docs/licencas.md`). Java puro |
 | `buffet-hardware` | Balança, impressoras, gaveta: interfaces + implementações reais e simuladas. Java puro |
 | `buffet-servidor` | Spring Boot 4.1.1, monólito modular (Spring Modulith), PostgreSQL |
 | `buffet-terminal` | Aplicativo JavaFX, cliente puro do servidor |
@@ -40,7 +41,7 @@ curl localhost:8080/actuator/health
 ./mvnw -pl buffet-terminal exec:java -Dexec.args="--config=terminal-dev-1.properties"
 ```
 
-Perfil `dev` (dados de exemplo): PINs **1111** Balança, **2222** Caixa, **3333** Gerente, **4444** Suporte, **5555** Cozinha.
+Perfil `dev` (dados de exemplo; licença não exigida): PINs **1111** Balança, **2222** Caixa, **3333** Gerente, **4444** Suporte, **5555** Cozinha.
 Terminais já pareados: `terminal-dev-1.properties` (Balança, balança simulada), `-2` (Caixa), `-3` (Gerência).
 
 Logs do terminal: `~/.erp-buffet/logs/` (Windows: `%PROGRAMDATA%\ErpBuffet\logs`).

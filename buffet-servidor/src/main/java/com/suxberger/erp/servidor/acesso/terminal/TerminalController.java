@@ -10,6 +10,7 @@ import com.suxberger.erp.contrato.hardware.SolicitarTesteHardware;
 import com.suxberger.erp.contrato.hardware.TesteHardware;
 import com.suxberger.erp.servidor.acesso.AcessoApi;
 import com.suxberger.erp.servidor.acesso.ExigePermissao;
+import com.suxberger.erp.servidor.acesso.LiberadoSemLicenca;
 import com.suxberger.erp.servidor.acesso.SemOperador;
 import jakarta.validation.Valid;
 import java.util.List;
@@ -53,6 +54,7 @@ class TerminalController {
 
     /** Configuração de hardware e tela inicial do próprio terminal, sem operador logado. */
     @GetMapping("/eu")
+    @LiberadoSemLicenca
     @SemOperador
     ConfiguracaoDoTerminal eu() {
         return configuracoes.doTerminal(acesso.terminalAtual());
@@ -60,6 +62,7 @@ class TerminalController {
 
     /** O terminal informa as portas seriais e impressoras que encontrou no computador. */
     @PutMapping("/eu/hardware-detectado")
+    @LiberadoSemLicenca
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @SemOperador
     void hardwareDetectado(@Valid @RequestBody HardwareDetectado detectado) {

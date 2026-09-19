@@ -36,7 +36,7 @@ Os instaladores são gerados pelo GitHub Actions (workflow **Instaladores**): em
    | Porta do servidor | `8080`, a menos que já esteja em uso |
    | Senha de instalação | Uma senha **sua** (técnico), com 8 caracteres ou mais e sem espaços. É pedida em cada terminal novo. A gerência não precisa dela |
    | PIN do Administrador | 4 a 6 dígitos. É o primeiro acesso ao sistema (Gerente e Suporte) |
-   | Terminais da licença | Quantos terminais o contrato permite (`0` = sem limite) |
+   | Licença | O arquivo `.lic` enviado pela empresa. O assistente confere a assinatura e a validade e mostra restaurante, terminais e validade na confirmação |
    | Backup diário | Dois horários (padrão 15:30 e 23:30) e por quantos dias guardar (padrão 30) |
 
 4. Confira o resumo e clique em **Instalar**. O assistente:
@@ -113,4 +113,5 @@ Execute a versão nova do instalador na mesma máquina. Ele reconhece a instala�
 | "Já existe um banco" | Há uma instalação anterior em `C:\ProgramData\ErpBuffet\banco`. Se for para recomeçar do zero, faça backup e remova a pasta antes |
 | O servidor não respondeu | Veja `C:\ProgramData\ErpBuffet\servidor\logs\servidor.log` e o log do serviço na mesma pasta |
 | Terminal: senha de instalação incorreta | Depois de 5 erros seguidos, a máquina fica bloqueada por 5 minutos |
-| Terminal: limite da licença | Revogue um terminal que não é mais usado (Terminais e hardware) ou ajuste a licença |
+| Terminal: limite da licença | Revogue um terminal que não é mais usado (Terminais e hardware) ou peça uma licença com mais terminais |
+| Terminais bloqueados: licença | A licença venceu. Instale a renovada pela própria tela de bloqueio (**Instalar licença…**, com o PIN do Suporte ou do Gerente) |

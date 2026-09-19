@@ -20,6 +20,9 @@ import javafx.scene.layout.StackPane;
 public class JanelaPrincipal {
 
     public static final int CAMADA_LOGIN = 10;
+    /** Acima do login (nada opera com a licença vencida), abaixo da reconexão. */
+    public static final int CAMADA_LICENCA = 15;
+
     public static final int CAMADA_RECONEXAO = 20;
 
     private static final String CHAVE_CAMADA = "camada";

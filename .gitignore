@@ -39,3 +39,7 @@ build/
 PLANO_ERP_BUFFET*.md
 ROTEIRO_ETAPAS.md
 **/logs/
+
+# Chave privada de licenças: só com a empresa, nunca no repositório.
+*chave-privada*
+*.lic

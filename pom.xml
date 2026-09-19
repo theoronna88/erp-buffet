@@ -21,6 +21,7 @@
     <modules>
         <module>buffet-contrato</module>
         <module>buffet-hardware</module>
+        <module>buffet-licenca</module>
         <module>buffet-servidor</module>
         <module>buffet-terminal</module>
         <module>buffet-instalador</module>
@@ -49,6 +50,11 @@
             <dependency>
                 <groupId>com.suxberger</groupId>
                 <artifactId>buffet-hardware</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.suxberger</groupId>
+                <artifactId>buffet-licenca</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <dependency>

@@ -30,7 +30,7 @@ class InstalacaoTest {
             18080,
             "senha-do-tecnico",
             "1234",
-            3,
+            "dados.assinatura",
             List.of(LocalTime.of(15, 30), LocalTime.of(23, 30)),
             30);
 
@@ -130,9 +130,11 @@ class InstalacaoTest {
                 .containsEntry("spring.datasource.username", "buffet")
                 .containsEntry("spring.datasource.password", contexto.senhaDoBuffet())
                 .containsEntry("buffet.instalacao.senha", "senha-do-tecnico")
-                .containsEntry("buffet.licenca.maximo-terminais", "3")
+                .containsEntry(
+                        "buffet.licenca.arquivo", pastas.licenca().toString().replace('\\', '/'))
                 .containsEntry("buffet.acesso.pin-inicial", "1234")
                 .containsEntry("buffet.restaurante.nome", "Café & Cia: Asa Sul");
+        assertThat(Files.readString(pastas.licenca())).isEqualTo("dados.assinatura\n");
         assertThat(Files.readString(pastas.senhaDoBackup()))
                 .isEqualTo("localhost:5433:buffet:buffet:" + contexto.senhaDoBuffet() + "\n");
         assertThat(Files.readString(pastas.configuracao().resolve("instalacao.txt")))

@@ -11,6 +11,9 @@ management:
       show-details: always
 
 buffet:
+  licenca:
+    # Só no desenvolvimento: sem arquivo de licença.
+    exigir: false
   instalacao:
     # Só no desenvolvimento: senha de instalação conhecida para testar o pareamento.
     senha: instalar

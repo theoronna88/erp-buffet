@@ -51,7 +51,12 @@ buffet:
     # Definida pelo técnico ao instalar o servidor; exigida para parear terminais. Vazia: pareamento desativado.
     senha: ${BUFFET_SENHA_INSTALACAO:}
   licenca:
-    # Terminais ativos permitidos pela licença (0 = sem limite).
+    # Licença do restaurante: arquivo assinado pela empresa (instalado pelo instalador ou pela tela). Sem licença
+    # válida, os terminais ficam bloqueados. Só o desenvolvimento e os testes desligam a exigência.
+    exigir: true
+    # Arquivo gravado pelo instalador; instalado na subida se ainda não estiver.
+    arquivo: ${BUFFET_LICENCA_ARQUIVO:}
+    # Limite de terminais quando a licença não é exigida (desenvolvimento).
     maximo-terminais: ${BUFFET_LICENCA_TERMINAIS:0}
   acesso:
     # PIN do Administrador criado na primeira subida, se não houver operadores.
