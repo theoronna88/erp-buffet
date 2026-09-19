@@ -10,6 +10,7 @@ import com.suxberger.erp.instalador.passos.CriarBanco;
 import com.suxberger.erp.instalador.passos.GravarConfiguracao;
 import com.suxberger.erp.instalador.passos.IniciarServidor;
 import com.suxberger.erp.instalador.passos.LiberarFirewall;
+import com.suxberger.erp.instalador.passos.PublicarInstaladorDoTerminal;
 import com.suxberger.erp.instalador.passos.RegistrarServico;
 import com.suxberger.erp.instalador.passos.VerificarRequisitos;
 import java.io.StringReader;
@@ -248,6 +249,38 @@ class InstalacaoTest {
     }
 
     @Test
+    void publicaOInstaladorDoTerminalETrocaOAntigo() throws Exception {
+        Pastas pastas = Pastas.simuladas(base);
+        Files.createDirectories(base.resolve("pacote/terminal"));
+        Files.writeString(base.resolve("pacote/terminal/ErpBuffet-Terminal-1.0.0.exe"), "v1");
+        Instalacao.executar(passos(), contexto(executor), semAndamento(), false);
+        assertThat(pastas.atualizacoes().resolve("ErpBuffet-Terminal-1.0.0.exe"))
+                .hasContent("v1");
+        assertThat(Files.readString(pastas.arquivoDeConfiguracao())).containsOnlyOnce("buffet.atualizacoes.pasta=");
+
+        Files.delete(base.resolve("pacote/terminal/ErpBuffet-Terminal-1.0.0.exe"));
+        Files.writeString(base.resolve("pacote/terminal/ErpBuffet-Terminal-1.0.1.exe"), "v2");
+        new PublicarInstaladorDoTerminal().executar(contexto(executor));
+
+        assertThat(pastas.atualizacoes().resolve("ErpBuffet-Terminal-1.0.0.exe"))
+                .doesNotExist();
+        assertThat(pastas.atualizacoes().resolve("ErpBuffet-Terminal-1.0.1.exe"))
+                .hasContent("v2");
+        assertThat(Files.readString(pastas.arquivoDeConfiguracao())).containsOnlyOnce("buffet.atualizacoes.pasta=");
+    }
+
+    @Test
+    void atualizacaoDeInstalacaoAntigaGanhaAPastaDeAtualizacoes() throws Exception {
+        Pastas pastas = Pastas.simuladas(base);
+        Files.createDirectories(pastas.configuracao());
+        Files.writeString(pastas.arquivoDeConfiguracao(), "server.port=8080\n");
+
+        new PublicarInstaladorDoTerminal().executar(contexto(executor));
+
+        assertThat(Files.readString(pastas.arquivoDeConfiguracao())).contains("buffet.atualizacoes.pasta=");
+    }
+
+    @Test
     void passosTemNomesParaATela() {
         assertThat(Instalacao.nova("1").stream().map(Passo::nome))
                 .containsExactly(
@@ -255,6 +288,7 @@ class InstalacaoTest {
                         new CopiarArquivos(false).nome(),
                         new CriarBanco().nome(),
                         new GravarConfiguracao().nome(),
+                        new PublicarInstaladorDoTerminal().nome(),
                         new RegistrarServico().nome(),
                         new IniciarServidor().nome(),
                         new LiberarFirewall().nome(),

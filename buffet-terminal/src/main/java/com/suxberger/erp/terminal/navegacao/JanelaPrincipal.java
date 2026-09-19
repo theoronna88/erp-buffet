@@ -24,6 +24,8 @@ public class JanelaPrincipal {
     public static final int CAMADA_LICENCA = 15;
 
     public static final int CAMADA_RECONEXAO = 20;
+    /** Por cima de tudo: o terminal está sendo atualizado. */
+    public static final int CAMADA_ATUALIZACAO = 30;
 
     private static final String CHAVE_CAMADA = "camada";
 

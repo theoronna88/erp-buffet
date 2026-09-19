@@ -30,9 +30,28 @@ for modulo in buffet-instalador buffet-terminal; do
   cp "$modulo"/target/"$modulo"-"$VERSAO_POM".jar "$modulo"/target/libs/
 done
 
+# ---------------------------------------------------------------- terminal
+echo "== Instalador do terminal (jpackage + WiX)"
+jpackage --type exe \
+  --name "ERP Buffet" \
+  --app-version "$VERSAO_NUMERICA" \
+  --vendor "Suxberger" \
+  --description "Terminal do ERP Buffet" \
+  --input buffet-terminal/target/libs \
+  --main-jar buffet-terminal-"$VERSAO_POM".jar \
+  --main-class com.suxberger.erp.terminal.Principal \
+  --win-menu --win-menu-group "ERP Buffet" --win-shortcut --win-dir-chooser \
+  --win-upgrade-uuid 6f1c2a52-8e0b-4d3e-9a57-3b8f0e2c41d7 \
+  --dest "$TRABALHO/terminal"
+mv "$TRABALHO"/terminal/*.exe "$DIST/ErpBuffet-Terminal-$VERSAO_POM.exe"
+
+
+
 # ---------------------------------------------------------------- servidor
 PACOTE="$TRABALHO/pacote"
-mkdir -p "$PACOTE/servidor"
+mkdir -p "$PACOTE/servidor" "$PACOTE/terminal"
+# O servidor publica o instalador do terminal: terminais antigos se atualizam sozinhos.
+cp "$DIST/ErpBuffet-Terminal-$VERSAO_POM.exe" "$PACOTE/terminal/"
 
 echo "== Servidor com runtime Java próprio (jlink)"
 cp buffet-servidor/target/buffet-servidor-"$VERSAO_POM".jar "$PACOTE/servidor/buffet-servidor.jar"
@@ -68,20 +87,5 @@ jpackage --type app-image \
 mv "$PACOTE" "$TRABALHO/app/InstaladorErpBuffet/pacote"
 cp infra/instaladores/LEIA-ME.txt "$TRABALHO/app/InstaladorErpBuffet/"
 (cd "$TRABALHO/app" && 7z a -tzip -mx=5 "$DIST/ErpBuffet-Servidor-$VERSAO_POM.zip" InstaladorErpBuffet > /dev/null)
-
-# ---------------------------------------------------------------- terminal
-echo "== Instalador do terminal (jpackage + WiX)"
-jpackage --type exe \
-  --name "ERP Buffet" \
-  --app-version "$VERSAO_NUMERICA" \
-  --vendor "Suxberger" \
-  --description "Terminal do ERP Buffet" \
-  --input buffet-terminal/target/libs \
-  --main-jar buffet-terminal-"$VERSAO_POM".jar \
-  --main-class com.suxberger.erp.terminal.Principal \
-  --win-menu --win-menu-group "ERP Buffet" --win-shortcut --win-dir-chooser \
-  --win-upgrade-uuid 6f1c2a52-8e0b-4d3e-9a57-3b8f0e2c41d7 \
-  --dest "$TRABALHO/terminal"
-mv "$TRABALHO"/terminal/*.exe "$DIST/ErpBuffet-Terminal-$VERSAO_POM.exe"
 
 ls -la "$DIST"

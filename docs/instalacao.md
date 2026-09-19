@@ -105,6 +105,8 @@ Não é preciso reinstalar nem parear de novo. No terminal, enquanto aparece *Se
 
 Execute a versão nova do instalador na mesma máquina. Ele reconhece a instalação e só troca o programa do servidor: banco, configuração e backups ficam. O servidor fica parado por cerca de um minuto, e os terminais reconectam sozinhos.
 
+**Os terminais se atualizam sozinhos.** O `.zip` do servidor traz o instalador do terminal da mesma versão, que o assistente publica no servidor (`C:\ProgramData\ErpBuffet\atualizacoes`). Terminal e servidor precisam ter a mesma versão principal e secundária (1.0.x com 1.0.y). Um terminal mais antigo, ao conectar, mostra *Atualizando este terminal…*, baixa o instalador do servidor, executa e fecha. Se o Windows pedir confirmação de administrador, confirme. Se o servidor não tiver o instalador, o terminal mostra que precisa ser atualizado e pede o técnico.
+
 ## 8. Problemas comuns
 
 | Sintoma | O que ver |

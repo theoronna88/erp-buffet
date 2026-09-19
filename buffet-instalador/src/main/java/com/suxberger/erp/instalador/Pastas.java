@@ -66,6 +66,11 @@ public record Pastas(Path programa, Path dados) {
         return dados.resolve("backup");
     }
 
+    /** Instaladores do terminal que o servidor oferece aos terminais desatualizados. */
+    public Path atualizacoes() {
+        return dados.resolve("atualizacoes");
+    }
+
     public Path scripts() {
         return programa.resolve("scripts");
     }

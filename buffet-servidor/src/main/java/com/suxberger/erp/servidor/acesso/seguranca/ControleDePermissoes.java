@@ -9,6 +9,7 @@ import com.suxberger.erp.servidor.acesso.LiberadoSemLicenca;
 import com.suxberger.erp.servidor.acesso.LicencaApi;
 import com.suxberger.erp.servidor.acesso.SemOperador;
 import com.suxberger.erp.servidor.acesso.sessao.SessaoService;
+import com.suxberger.erp.servidor.acesso.versao.Versoes;
 import com.suxberger.erp.servidor.plataforma.ErroNegocioException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -30,10 +31,12 @@ class ControleDePermissoes implements HandlerInterceptor {
 
     private final SessaoService sessoes;
     private final LicencaApi licenca;
+    private final Versoes versoes;
 
-    ControleDePermissoes(SessaoService sessoes, LicencaApi licenca) {
+    ControleDePermissoes(SessaoService sessoes, LicencaApi licenca, Versoes versoes) {
         this.sessoes = sessoes;
         this.licenca = licenca;
+        this.versoes = versoes;
     }
 
     @Override
@@ -41,6 +44,14 @@ class ControleDePermissoes implements HandlerInterceptor {
         if (!(handler instanceof HandlerMethod metodo)
                 || !requisicao.getRequestURI().startsWith("/api/")) {
             return true;
+        }
+        // Terminal de versão incompatível: precisa se atualizar (ele confere a versão antes e se atualiza sozinho).
+        String versaoDoTerminal = requisicao.getHeader(Cabecalhos.VERSAO_APP);
+        if (!metodo.hasMethodAnnotation(Publico.class) && !versoes.atual().aceita(versaoDoTerminal)) {
+            throw new ErroNegocioException(
+                    CodigoErro.VERSAO_INCOMPATIVEL,
+                    "Este terminal (versão " + versaoDoTerminal + ") precisa ser atualizado para a versão "
+                            + versoes.atual().servidor() + " do servidor.");
         }
         // Licença vencida: nada opera, nem o pareamento, até instalar a licença nova.
         if (!anotado(metodo, LiberadoSemLicenca.class)) {

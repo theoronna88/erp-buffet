@@ -35,6 +35,9 @@ class SegurancaConfig {
                         .permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/v1/instalacao/**")
                         .permitAll()
+                        // Versão e instalador do terminal: o terminal desatualizado se atualiza antes de tudo.
+                        .requestMatchers(HttpMethod.GET, "/api/v1/versao", "/api/v1/versao/**")
+                        .permitAll()
                         .anyRequest()
                         .authenticated())
                 .exceptionHandling(

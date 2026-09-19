@@ -22,5 +22,8 @@ public final class Cabecalhos {
     /** PIN de um segundo operador que autoriza uma ação restrita na mesma requisição. */
     public static final String AUTORIZADOR_PIN = "X-Autorizador-Pin";
 
+    /** Versão do aplicativo do terminal, conferida pelo servidor em toda requisição. */
+    public static final String VERSAO_APP = "X-Versao-App";
+
     private Cabecalhos() {}
 }

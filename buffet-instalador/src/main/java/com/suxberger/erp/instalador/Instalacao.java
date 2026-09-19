@@ -8,6 +8,7 @@ import com.suxberger.erp.instalador.passos.GravarConfiguracao;
 import com.suxberger.erp.instalador.passos.IniciarServidor;
 import com.suxberger.erp.instalador.passos.LiberarFirewall;
 import com.suxberger.erp.instalador.passos.PararServidor;
+import com.suxberger.erp.instalador.passos.PublicarInstaladorDoTerminal;
 import com.suxberger.erp.instalador.passos.RegistrarServico;
 import com.suxberger.erp.instalador.passos.VerificarRequisitos;
 import java.nio.file.Files;
@@ -71,6 +72,7 @@ public class Instalacao {
                 new CopiarArquivos(false),
                 new CriarBanco(),
                 new GravarConfiguracao(),
+                new PublicarInstaladorDoTerminal(),
                 new RegistrarServico(),
                 new IniciarServidor(),
                 new LiberarFirewall(),
@@ -80,7 +82,12 @@ public class Instalacao {
 
     /** Troca só o servidor (jar e runtime); banco, configuração e backups ficam. */
     public static List<Passo> atualizacao(String versao) {
-        return List.of(new PararServidor(), new CopiarArquivos(true), new IniciarServidor(), new Concluir(versao));
+        return List.of(
+                new PararServidor(),
+                new CopiarArquivos(true),
+                new PublicarInstaladorDoTerminal(),
+                new IniciarServidor(),
+                new Concluir(versao));
     }
 
     /**

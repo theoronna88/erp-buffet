@@ -1,6 +1,7 @@
 package com.suxberger.erp.terminal.conexao;
 
 import com.suxberger.erp.contrato.acesso.ConfiguracaoDoTerminal;
+import com.suxberger.erp.contrato.api.VersaoDoSistema;
 import com.suxberger.erp.contrato.erro.CodigoErro;
 import com.suxberger.erp.terminal.api.ClienteApi;
 import com.suxberger.erp.terminal.api.ClienteWs;
@@ -17,17 +18,37 @@ public class ConectorServidor implements Conector {
     private final ClienteApi api;
     private final ClienteWs ws;
     private final Consumer<ConfiguracaoDoTerminal> aoReceberConfiguracao;
+    private final String versaoDoTerminal;
+    private final Consumer<VersaoDoSistema> aoPrecisarAtualizar;
 
     public ConectorServidor(ClienteApi api, ClienteWs ws, Consumer<ConfiguracaoDoTerminal> aoReceberConfiguracao) {
+        this(api, ws, aoReceberConfiguracao, VersaoDoSistema.DESENVOLVIMENTO, versao -> {});
+    }
+
+    /** @param aoPrecisarAtualizar chamado quando o servidor não aceita a versão deste terminal */
+    public ConectorServidor(
+            ClienteApi api,
+            ClienteWs ws,
+            Consumer<ConfiguracaoDoTerminal> aoReceberConfiguracao,
+            String versaoDoTerminal,
+            Consumer<VersaoDoSistema> aoPrecisarAtualizar) {
         this.api = api;
         this.ws = ws;
         this.aoReceberConfiguracao = aoReceberConfiguracao;
+        this.versaoDoTerminal = versaoDoTerminal;
+        this.aoPrecisarAtualizar = aoPrecisarAtualizar;
     }
 
     @Override
     public void conectar() {
         if (!api.saudavel()) {
             throw new ServidorIndisponivelException("Servidor respondeu, mas não está saudável", null);
+        }
+        VersaoDoSistema versao = api.get("/api/v1/versao", VersaoDoSistema.class);
+        if (!versao.aceita(versaoDoTerminal)) {
+            aoPrecisarAtualizar.accept(versao);
+            throw new ServidorIndisponivelException(
+                    "Versão " + versaoDoTerminal + " incompatível com o servidor " + versao.servidor(), null);
         }
         ConfiguracaoDoTerminal configuracao;
         try {

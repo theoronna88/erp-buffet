@@ -18,6 +18,7 @@ import com.suxberger.erp.hardware.descoberta.HardwareEncontrado;
 import com.suxberger.erp.hardware.impressao.DocumentoImpressao;
 import com.suxberger.erp.terminal.api.ClienteApi;
 import com.suxberger.erp.terminal.api.ClienteWs;
+import com.suxberger.erp.terminal.atualizacao.Atualizacao;
 import com.suxberger.erp.terminal.conexao.ConectorServidor;
 import com.suxberger.erp.terminal.conexao.EstadoConexao;
 import com.suxberger.erp.terminal.conexao.MonitorConexao;
@@ -79,6 +80,10 @@ import com.suxberger.erp.terminal.ui.Sinalizador;
 import com.suxberger.erp.terminal.ui.Tarefas;
 import java.io.IOException;
 import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Duration;
@@ -183,6 +188,7 @@ class Composicao {
             Map<String, String> mapa = new HashMap<>();
             mapa.put(Cabecalhos.TERMINAL_ID, identidade.terminalId().toString());
             mapa.put(Cabecalhos.TERMINAL_CHAVE, identidade.chave());
+            mapa.put(Cabecalhos.VERSAO_APP, VersaoApp.atual());
             sessao.token().ifPresent(t -> mapa.put(Cabecalhos.AUTORIZACAO, Cabecalhos.PREFIXO_BEARER + t));
             return mapa;
         };
@@ -212,11 +218,17 @@ class Composicao {
                 () -> voltarAoPareamento(configuracao));
         this.navegador = navegador;
         // Roda na thread de reconexão: aplica o hardware (pode abrir portas) e informa o que foi detectado.
-        monitor.definirConector(new ConectorServidor(api, ws, recebida -> {
-            hardware.aplicar(recebida);
-            informarHardwareDetectado(api);
-            Platform.runLater(() -> aplicar(recebida, navegador));
-        }));
+        Atualizacao atualizacao = atualizacao(configuracao);
+        monitor.definirConector(new ConectorServidor(
+                api,
+                ws,
+                recebida -> {
+                    hardware.aplicar(recebida);
+                    informarHardwareDetectado(api);
+                    Platform.runLater(() -> aplicar(recebida, navegador));
+                },
+                VersaoApp.atual(),
+                atualizacao::necessaria));
 
         TelaReconexao reconexao = new TelaReconexao(
                 monitor,
@@ -317,6 +329,55 @@ class Composicao {
         navegador.definirTelaInicial(configuracao.telaInicial());
         vigia.definirLimite(
                 Duration.ofSeconds(configuracao.configuracao().tela().bloqueioInatividadeSegundos()));
+    }
+
+    /**
+     * Atualização automática: baixa o instalador publicado no servidor e o executa (o aplicativo fecha). A camada
+     * "atualizando" cobre tudo enquanto isso.
+     */
+    private Atualizacao atualizacao(ConfiguracaoTerminal configuracao) {
+        Atualizacao atualizacao = new Atualizacao(
+                VersaoApp.atual(),
+                nome -> {
+                    Path destino =
+                            Files.createTempDirectory("erp-buffet-atualizacao").resolve(nome);
+                    HttpResponse<Path> resposta = HttpClient.newHttpClient()
+                            .send(
+                                    HttpRequest.newBuilder(configuracao
+                                                    .servidor()
+                                                    .resolve("/api/v1/versao/instalador-do-terminal"))
+                                            .build(),
+                                    HttpResponse.BodyHandlers.ofFile(destino));
+                    if (resposta.statusCode() != 200) {
+                        throw new IOException("o servidor respondeu " + resposta.statusCode());
+                    }
+                    return destino;
+                },
+                instalador -> {
+                    new ProcessBuilder(instalador.toString()).start();
+                    Platform.runLater(() -> {
+                        Platform.exit();
+                        System.exit(0);
+                    });
+                },
+                System.getProperty("os.name", "").toLowerCase().startsWith("windows"),
+                Platform::runLater);
+        javafx.scene.control.Label texto = new javafx.scene.control.Label();
+        texto.textProperty().bind(atualizacao.mensagemProperty());
+        texto.setWrapText(true);
+        texto.getStyleClass().add("titulo");
+        javafx.scene.layout.VBox camada =
+                new javafx.scene.layout.VBox(24, new javafx.scene.control.ProgressIndicator(), texto);
+        camada.setAlignment(javafx.geometry.Pos.CENTER);
+        camada.getStyleClass().add("bloqueio");
+        atualizacao.mensagemProperty().addListener((obs, antes, agora) -> {
+            if (agora == null || agora.isBlank()) {
+                janela.removerCamada(JanelaPrincipal.CAMADA_ATUALIZACAO);
+            } else {
+                janela.mostrarCamada(JanelaPrincipal.CAMADA_ATUALIZACAO, camada);
+            }
+        });
+        return atualizacao;
     }
 
     private void informarHardwareDetectado(ClienteApi api) {

@@ -55,6 +55,18 @@
 
     <build>
         <plugins>
+            <!-- Versão no manifesto: o terminal a informa ao servidor, que confere a compatibilidade. -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-jar-plugin</artifactId>
+                <configuration>
+                    <archive>
+                        <manifest>
+                            <addDefaultImplementationEntries>true</addDefaultImplementationEntries>
+                        </manifest>
+                    </archive>
+                </configuration>
+            </plugin>
             <!-- Desenvolvimento: ver os comandos do terminal no CLAUDE.md -->
             <plugin>
                 <groupId>org.codehaus.mojo</groupId>

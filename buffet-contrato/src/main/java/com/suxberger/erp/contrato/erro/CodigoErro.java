@@ -73,7 +73,10 @@ public enum CodigoErro {
     // Licença
     /** Licença vencida ou ausente: nenhum terminal opera até instalar uma licença válida. */
     LICENCA_VENCIDA(403),
-    LICENCA_INVALIDA(422);
+    LICENCA_INVALIDA(422),
+
+    /** Terminal com versão incompatível com a do servidor: precisa ser atualizado. */
+    VERSAO_INCOMPATIVEL(426);
 
     private final int statusHttp;
 

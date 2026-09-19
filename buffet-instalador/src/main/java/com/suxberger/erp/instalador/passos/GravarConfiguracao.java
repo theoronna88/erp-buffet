@@ -46,6 +46,7 @@ public class GravarConfiguracao implements Passo {
                 spring.datasource.password=%s
                 buffet.instalacao.senha=%s
                 buffet.licenca.arquivo=%s
+                buffet.atualizacoes.pasta=%s
                 buffet.acesso.pin-inicial=%s
                 logging.file.name=%s
                 """.formatted(
@@ -56,6 +57,7 @@ public class GravarConfiguracao implements Passo {
                         contexto.senhaDoBuffet(),
                         escapar(r.senhaInstalacao()),
                         pastas.licenca().toString().replace('\\', '/'),
+                        pastas.atualizacoes().toString().replace('\\', '/'),
                         r.pinAdministrador(),
                         pastas.logs().resolve("servidor.log").toString().replace('\\', '/'));
     }
