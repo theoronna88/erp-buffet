@@ -23,7 +23,8 @@ rm -rf "$TRABALHO" "$DIST"
 mkdir -p "$TRABALHO" "$DIST"
 
 echo "== Compilando $VERSAO_POM (os testes rodam no CI do Linux)"
-./mvnw -B -q -DskipTests -Dspotless.check.skip=true package
+# install (não só package): o copy-dependencies de um módulo precisa achar os módulos irmãos no repositório local.
+./mvnw -B -q -DskipTests -Dspotless.check.skip=true install
 for modulo in buffet-instalador buffet-terminal; do
   ./mvnw -B -q -pl "$modulo" dependency:copy-dependencies -DincludeScope=runtime -DoutputDirectory=target/libs
   cp "$modulo"/target/"$modulo"-"$VERSAO_POM".jar "$modulo"/target/libs/
