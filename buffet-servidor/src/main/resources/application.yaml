@@ -1,5 +1,6 @@
-# Configuração base (produção). Nada aqui depende do sistema operacional:
-# banco, caminhos e credenciais vêm de variáveis de ambiente.
+# Configuração base (produção). Nada aqui depende do sistema operacional: banco, caminhos e credenciais vêm do
+# servidor.properties gravado pelo instalador (caminho em buffet.config, passado pelo serviço) ou, no
+# desenvolvimento, de variáveis de ambiente. O arquivo, quando existe, vale mais que estes padrões.
 server:
   # Porta em que os terminais se conectam; definida na instalação do servidor (padrão 8080).
   port: ${BUFFET_PORTA:8080}
@@ -7,6 +8,8 @@ server:
 spring:
   application:
     name: buffet-servidor
+  config:
+    import: "optional:file:${buffet.config:${BUFFET_CONFIG:servidor.properties}}"
   autoconfigure:
     # Sem usuário/senha gerados: a autenticação é por terminal e PIN (etapas 1.4 e 1.5).
     exclude: org.springframework.boot.security.autoconfigure.UserDetailsServiceAutoConfiguration
@@ -65,3 +68,11 @@ buffet:
   fiscal:
     # desativado: registra a venda sem documento fiscal (NAO_EMITIDO) até a fase fiscal.
     emissor: desativado
+
+logging:
+  # Só vale com logging.file.name definido (o instalador grava em %PROGRAMDATA%\ErpBuffet\servidor\logs).
+  logback:
+    rollingpolicy:
+      max-file-size: 10MB
+      max-history: 30
+      total-size-cap: 500MB
