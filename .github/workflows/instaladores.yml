@@ -1,0 +1,44 @@
+# Gera os instaladores para Windows (seção 14 do plano): o jpackage não gera instalador de outro sistema, então
+# roda num runner Windows. Manual (Actions > Instaladores > Run workflow) ou a cada tag v*.
+name: Instaladores
+
+on:
+  workflow_dispatch:
+    inputs:
+      postgresql:
+        description: "Versão dos binários do PostgreSQL 17 para Windows (EDB), ex.: 17.6-1"
+        default: "17.6-1"
+        required: true
+  push:
+    tags: ["v*"]
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "25"
+          cache: maven
+
+      - name: WiX 5 (instalador do terminal)
+        run: |
+          dotnet tool install --global wix --version 5.0.2
+          wix extension add --global WixToolset.Util.wixext/5.0.2
+          wix extension add --global WixToolset.UI.wixext/5.0.2
+
+      - name: Empacotar
+        run: infra/instaladores/empacotar.sh "${{ github.event.inputs.postgresql || '17.6-1' }}"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: instaladores
+          path: dist/*
+          retention-days: 30

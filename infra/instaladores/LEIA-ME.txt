@@ -1,0 +1,14 @@
+ERP Buffet - instalador do servidor
+===================================
+
+1. Extraia o .zip inteiro (a pasta "pacote" precisa ficar ao lado do InstaladorErpBuffet.exe).
+2. Execute InstaladorErpBuffet.exe e confirme o aviso do Windows (precisa de administrador).
+3. Responda as perguntas: nome do restaurante, porta (8080), senha de instalação, PIN do
+   Administrador, terminais da licença e horários do backup.
+4. No fim, anote o nome do servidor, a porta e a senha de instalação: são usados para parear
+   cada terminal.
+
+Para atualizar o servidor, execute a versão nova do instalador na mesma máquina: ele troca só
+o programa do servidor e mantém banco, configuração e backups.
+
+Manual completo: docs/instalacao.md no repositório.
