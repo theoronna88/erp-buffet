@@ -32,6 +32,8 @@ done
 
 # ---------------------------------------------------------------- terminal
 echo "== Instalador do terminal (jpackage + WiX)"
+# jdk.crypto.mscapi traz o keystore Windows-ROOT (certificados do Windows). Não entra no conjunto padrão do
+# jpackage; sem ele, o HttpClient não cria o SSLContext e o terminal não conecta nem por HTTP.
 jpackage --type exe \
   --name "ERP Buffet" \
   --app-version "$VERSAO_NUMERICA" \
@@ -40,6 +42,7 @@ jpackage --type exe \
   --input buffet-terminal/target/libs \
   --main-jar buffet-terminal-"$VERSAO_POM".jar \
   --main-class com.suxberger.erp.terminal.Principal \
+  --add-modules java.se,jdk.unsupported,jdk.crypto.mscapi,jdk.localedata,jdk.charsets,jdk.zipfs,jdk.net \
   --java-options "-Djavax.net.ssl.trustStoreType=Windows-ROOT" \
   --win-menu --win-menu-group "ERP Buffet" --win-shortcut --win-dir-chooser \
   --win-upgrade-uuid 6f1c2a52-8e0b-4d3e-9a57-3b8f0e2c41d7 \
