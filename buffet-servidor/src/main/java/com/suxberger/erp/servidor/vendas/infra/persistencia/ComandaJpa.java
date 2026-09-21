@@ -13,5 +13,7 @@ interface ComandaJpa extends JpaRepository<Comanda, UUID> {
 
     List<Comanda> findByStatusOrderByNumeroAsc(StatusComanda status);
 
+    List<Comanda> findDistinctByStatusAndPagamentos_SessaoCaixaId(StatusComanda status, UUID sessaoCaixaId);
+
     List<Comanda> findBySessaoCaixaFechamentoIdAndStatusOrderByFechadaEmDesc(UUID sessaoCaixa, StatusComanda status);
 }

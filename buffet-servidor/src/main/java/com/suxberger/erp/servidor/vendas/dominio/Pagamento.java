@@ -15,6 +15,10 @@ import java.util.UUID;
 /**
  * Pagamento registrado na comanda. {@code valor} é o que abate da conta; em dinheiro, {@code valorRecebido} é o que o
  * cliente entregou, e a diferença é o troco (invariante 5: troco só em dinheiro).
+ *
+ * <p>{@code sessaoCaixaId} é a sessão de caixa em que o pagamento foi lançado (nula nos pagamentos anteriores a essa
+ * coluna): o financeiro usa para bloquear o fechamento do caixa com a comanda ainda aberta e o dinheiro recebido fora
+ * da conferência.
  */
 @Entity
 @Table(name = "vendas_pagamento")
@@ -38,13 +42,22 @@ public class Pagamento {
     @Column(nullable = false)
     private UUID operadorId;
 
+    private UUID sessaoCaixaId;
+
     protected Pagamento() {}
 
-    Pagamento(FormaPagamento forma, Dinheiro valor, Dinheiro valorRecebido, UUID operadorId, Instant quando) {
+    Pagamento(
+            FormaPagamento forma,
+            Dinheiro valor,
+            Dinheiro valorRecebido,
+            UUID sessaoCaixaId,
+            UUID operadorId,
+            Instant quando) {
         this.id = Uuids.novo();
         this.forma = forma;
         this.valor = valor;
         this.valorRecebido = valorRecebido;
+        this.sessaoCaixaId = sessaoCaixaId;
         this.operadorId = operadorId;
         this.registradoEm = quando;
     }
@@ -75,5 +88,9 @@ public class Pagamento {
 
     public UUID getOperadorId() {
         return operadorId;
+    }
+
+    public Optional<UUID> getSessaoCaixaId() {
+        return Optional.ofNullable(sessaoCaixaId);
     }
 }

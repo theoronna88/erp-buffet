@@ -17,6 +17,7 @@ import com.suxberger.erp.servidor.plataforma.ErroNegocioException;
 import com.suxberger.erp.servidor.vendas.CaixaDoTerminal;
 import com.suxberger.erp.servidor.vendas.ComandaFechada;
 import com.suxberger.erp.servidor.vendas.ComandaReaberta;
+import com.suxberger.erp.servidor.vendas.ComandasAbertasApi;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.util.ArrayList;
@@ -26,6 +27,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.modulith.events.ApplicationModuleListener;
@@ -54,6 +56,7 @@ class CaixaService implements CaixaDoTerminal {
     private final Auditoria auditoria;
     private final ApplicationEventPublisher eventos;
     private final Clock relogio;
+    private final ComandasAbertasApi comandasAbertas;
 
     CaixaService(
             SessaoDeCaixaRepository sessoes,
@@ -63,7 +66,8 @@ class CaixaService implements CaixaDoTerminal {
             NomesDeAcesso nomes,
             Auditoria auditoria,
             ApplicationEventPublisher eventos,
-            Clock relogio) {
+            Clock relogio,
+            ComandasAbertasApi comandasAbertas) {
         this.sessoes = sessoes;
         this.movimentos = movimentos;
         this.conferencias = conferencias;
@@ -72,6 +76,7 @@ class CaixaService implements CaixaDoTerminal {
         this.auditoria = auditoria;
         this.eventos = eventos;
         this.relogio = relogio;
+        this.comandasAbertas = comandasAbertas;
     }
 
     @Override
@@ -174,6 +179,7 @@ class CaixaService implements CaixaDoTerminal {
     @Transactional(readOnly = true)
     ConferenciaCaixa conferir(UUID sessaoId, List<ValorPorForma> contado) {
         SessaoDeCaixa sessao = abertaNesteTerminal(sessaoId);
+        exigirSemComandaAbertaPendente(sessao);
         List<ConferenciaCaixa.Linha> linhas = comparar(sessao, contagem(contado), Optional.empty());
         return conferencia(sessao, linhas, Optional.empty());
     }
@@ -184,6 +190,7 @@ class CaixaService implements CaixaDoTerminal {
      */
     ConferenciaCaixa fechar(UUID sessaoId, List<ValorPorForma> contado, String justificativa) {
         SessaoDeCaixa sessao = abertaNesteTerminal(sessaoId);
+        exigirSemComandaAbertaPendente(sessao);
         List<ConferenciaCaixa.Linha> linhas = comparar(sessao, contagem(contado), Optional.empty());
         boolean divergente = linhas.stream().anyMatch(l -> !l.bate());
         String motivo = justificativa == null ? null : justificativa.strip();
@@ -356,6 +363,47 @@ class CaixaService implements CaixaDoTerminal {
     }
 
     // ---- apoio ----
+
+    /**
+     * Bloqueia o fechamento do caixa em duas situações:
+     *
+     * <ol>
+     *   <li>existe comanda aberta com pagamento lançado nesta sessão: o dinheiro recebido ficaria fora da
+     *       conferência;
+     *   <li>esta é a última sessão de caixa aberta do restaurante e existe qualquer comanda aberta: ninguém mais
+     *       poderia cobrá-la.
+     * </ol>
+     */
+    private void exigirSemComandaAbertaPendente(SessaoDeCaixa sessao) {
+        List<Integer> comPagamentoNaoFechadas = comandasAbertas.numerosComPagamentoNaSessao(sessao.getId());
+        if (!comPagamentoNaoFechadas.isEmpty()) {
+            boolean singular = comPagamentoNaoFechadas.size() == 1;
+            throw new ErroNegocioException(
+                    CodigoErro.CAIXA_COM_COMANDA_ABERTA,
+                    (singular ? "A comanda " : "As comandas ") + numeros(comPagamentoNaoFechadas)
+                            + (singular
+                                    ? " tem pagamento lançado neste caixa e não foi fechada. Feche a comanda (F12)"
+                                    : " têm pagamento lançado neste caixa e não foram fechadas. Feche as comandas"
+                                            + " (F12)")
+                            + " ou remova os pagamentos antes de fechar o caixa.");
+        }
+        if (sessoes.countByStatus(StatusSessaoCaixa.ABERTA) == 1) {
+            List<Integer> abertas = comandasAbertas.numerosAbertas();
+            if (!abertas.isEmpty()) {
+                boolean singular = abertas.size() == 1;
+                throw new ErroNegocioException(
+                        CodigoErro.CAIXA_COM_COMANDA_ABERTA,
+                        "Este é o último caixa aberto e ainda há "
+                                + (singular ? "uma comanda aberta (" : "comandas abertas (")
+                                + numeros(abertas) + "). Feche ou cancele " + (singular ? "a comanda" : "as comandas")
+                                + " antes de fechar o caixa.");
+            }
+        }
+    }
+
+    private static String numeros(List<Integer> numeros) {
+        return numeros.stream().map(String::valueOf).collect(Collectors.joining(", "));
+    }
 
     private SessaoDeCaixa abertaNesteTerminal(UUID sessaoId) {
         SessaoDeCaixa sessao = sessoes.findById(sessaoId)

@@ -37,8 +37,9 @@ class ComandaNoCaixaTest {
 
     @Test
     void pagamentoMistoComPixEDinheiroCalculaTrocoEFecha() {
-        comanda.registrarPagamento(FormaPagamento.PIX, Dinheiro.de("20.00"), AUTOR, AGORA);
-        Pagamento dinheiro = comanda.registrarPagamento(FormaPagamento.DINHEIRO, Dinheiro.de("50.00"), AUTOR, AGORA);
+        comanda.registrarPagamento(FormaPagamento.PIX, Dinheiro.de("20.00"), AUTOR, SESSAO, AGORA);
+        Pagamento dinheiro =
+                comanda.registrarPagamento(FormaPagamento.DINHEIRO, Dinheiro.de("50.00"), AUTOR, SESSAO, AGORA);
 
         assertThat(dinheiro.getValor()).isEqualTo(Dinheiro.de("24.85"));
         assertThat(dinheiro.getValorRecebido()).contains(Dinheiro.de("50.00"));
@@ -54,13 +55,14 @@ class ComandaNoCaixaTest {
 
     @Test
     void trocoSoExisteEmDinheiro() {
-        assertThatThrownBy(() -> comanda.registrarPagamento(FormaPagamento.CREDITO, Dinheiro.de("50.00"), AUTOR, AGORA))
+        assertThatThrownBy(() ->
+                        comanda.registrarPagamento(FormaPagamento.CREDITO, Dinheiro.de("50.00"), AUTOR, SESSAO, AGORA))
                 .satisfies(codigo(CodigoErro.PAGAMENTO_INVALIDO));
     }
 
     @Test
     void naoFechaSemPagarTudo() {
-        comanda.registrarPagamento(FormaPagamento.DEBITO, Dinheiro.de("40.00"), AUTOR, AGORA);
+        comanda.registrarPagamento(FormaPagamento.DEBITO, Dinheiro.de("40.00"), AUTOR, SESSAO, AGORA);
 
         assertThatThrownBy(() -> comanda.fechar(AUTOR, Optional.empty(), Optional.empty(), SESSAO, AGORA))
                 .satisfies(codigo(CodigoErro.PAGAMENTO_INSUFICIENTE));
@@ -76,15 +78,16 @@ class ComandaNoCaixaTest {
 
     @Test
     void comandaPagaNaoAceitaMaisPagamentos() {
-        comanda.registrarPagamento(FormaPagamento.PIX, Dinheiro.de("44.85"), AUTOR, AGORA);
+        comanda.registrarPagamento(FormaPagamento.PIX, Dinheiro.de("44.85"), AUTOR, SESSAO, AGORA);
 
-        assertThatThrownBy(() -> comanda.registrarPagamento(FormaPagamento.PIX, Dinheiro.de("1.00"), AUTOR, AGORA))
+        assertThatThrownBy(
+                        () -> comanda.registrarPagamento(FormaPagamento.PIX, Dinheiro.de("1.00"), AUTOR, SESSAO, AGORA))
                 .satisfies(codigo(CodigoErro.PAGAMENTO_INVALIDO));
     }
 
     @Test
     void removerPagamentoVoltaOValorAoRestante() {
-        Pagamento pix = comanda.registrarPagamento(FormaPagamento.PIX, Dinheiro.de("10.00"), AUTOR, AGORA);
+        Pagamento pix = comanda.registrarPagamento(FormaPagamento.PIX, Dinheiro.de("10.00"), AUTOR, SESSAO, AGORA);
 
         comanda.removerPagamento(pix.getId());
 
@@ -99,7 +102,7 @@ class ComandaNoCaixaTest {
         assertThatThrownBy(() -> comanda.aplicarDesconto(Dinheiro.de("44.86")))
                 .satisfies(codigo(CodigoErro.DESCONTO_INVALIDO));
 
-        comanda.registrarPagamento(FormaPagamento.PIX, Dinheiro.de("40.00"), AUTOR, AGORA);
+        comanda.registrarPagamento(FormaPagamento.PIX, Dinheiro.de("40.00"), AUTOR, SESSAO, AGORA);
         assertThatThrownBy(() -> comanda.aplicarDesconto(Dinheiro.de("10.00")))
                 .satisfies(codigo(CodigoErro.DESCONTO_INVALIDO));
         assertThat(comanda.getDesconto()).isEqualTo(Dinheiro.de("4.85"));
@@ -123,7 +126,7 @@ class ComandaNoCaixaTest {
         assertThatThrownBy(() -> comanda.cancelarItem(pesagem.getId(), " ", AUTOR, Optional.empty(), AGORA))
                 .satisfies(codigo(CodigoErro.REQUISICAO_INVALIDA));
 
-        comanda.registrarPagamento(FormaPagamento.PIX, Dinheiro.de("40.00"), AUTOR, AGORA);
+        comanda.registrarPagamento(FormaPagamento.PIX, Dinheiro.de("40.00"), AUTOR, SESSAO, AGORA);
         assertThatThrownBy(() -> comanda.cancelarItem(pesagem.getId(), "erro", AUTOR, Optional.empty(), AGORA))
                 .satisfies(codigo(CodigoErro.DESCONTO_INVALIDO));
         assertThat(pesagem.isCancelado()).as("nada mudou").isFalse();
@@ -131,18 +134,19 @@ class ComandaNoCaixaTest {
 
     @Test
     void comandaFechadaNaoAceitaNadaInvariante1() {
-        comanda.registrarPagamento(FormaPagamento.PIX, Dinheiro.de("44.85"), AUTOR, AGORA);
+        comanda.registrarPagamento(FormaPagamento.PIX, Dinheiro.de("44.85"), AUTOR, SESSAO, AGORA);
         comanda.fechar(AUTOR, Optional.empty(), Optional.empty(), SESSAO, AGORA);
 
         assertThatThrownBy(() -> comanda.lancarItem(SUCO, 1, AUTOR, AGORA))
                 .satisfies(codigo(CodigoErro.COMANDA_NAO_ABERTA));
-        assertThatThrownBy(() -> comanda.registrarPagamento(FormaPagamento.PIX, Dinheiro.de("1.00"), AUTOR, AGORA))
+        assertThatThrownBy(
+                        () -> comanda.registrarPagamento(FormaPagamento.PIX, Dinheiro.de("1.00"), AUTOR, SESSAO, AGORA))
                 .satisfies(codigo(CodigoErro.COMANDA_NAO_ABERTA));
     }
 
     @Test
     void cpfNaNotaENotaGrandeFicamGravados() {
-        comanda.registrarPagamento(FormaPagamento.PIX, Dinheiro.de("44.85"), AUTOR, AGORA);
+        comanda.registrarPagamento(FormaPagamento.PIX, Dinheiro.de("44.85"), AUTOR, SESSAO, AGORA);
 
         comanda.fechar(
                 AUTOR,
@@ -181,7 +185,7 @@ class ComandaNoCaixaTest {
 
     @Test
     void reabreNaMesmaSessaoEFecharDeNovoEhOutroFechamento() {
-        comanda.registrarPagamento(FormaPagamento.PIX, Dinheiro.de("44.85"), AUTOR, AGORA);
+        comanda.registrarPagamento(FormaPagamento.PIX, Dinheiro.de("44.85"), AUTOR, SESSAO, AGORA);
         comanda.fechar(AUTOR, Optional.empty(), Optional.empty(), SESSAO, AGORA);
         assertThat(comanda.getFechamentos()).isEqualTo(1);
 
@@ -195,14 +199,14 @@ class ComandaNoCaixaTest {
                 .hasSize(1);
 
         comanda.removerPagamento(comanda.getPagamentos().getFirst().getId());
-        comanda.registrarPagamento(FormaPagamento.DEBITO, Dinheiro.de("44.85"), AUTOR, AGORA);
+        comanda.registrarPagamento(FormaPagamento.DEBITO, Dinheiro.de("44.85"), AUTOR, SESSAO, AGORA);
         comanda.fechar(AUTOR, Optional.empty(), Optional.empty(), SESSAO, AGORA);
         assertThat(comanda.getFechamentos()).isEqualTo(2);
     }
 
     @Test
     void naoReabreEmOutraSessaoDeCaixa() {
-        comanda.registrarPagamento(FormaPagamento.PIX, Dinheiro.de("44.85"), AUTOR, AGORA);
+        comanda.registrarPagamento(FormaPagamento.PIX, Dinheiro.de("44.85"), AUTOR, SESSAO, AGORA);
         comanda.fechar(AUTOR, Optional.empty(), Optional.empty(), SESSAO, AGORA);
 
         assertThatThrownBy(() -> comanda.reabrir("Engano", UUID.randomUUID()))
@@ -219,7 +223,7 @@ class ComandaNoCaixaTest {
                         ErroNegocioException.class,
                         e -> assertThat(e.codigo()).isEqualTo(CodigoErro.COMANDA_NAO_FECHADA));
 
-        comanda.registrarPagamento(FormaPagamento.PIX, Dinheiro.de("44.85"), AUTOR, AGORA);
+        comanda.registrarPagamento(FormaPagamento.PIX, Dinheiro.de("44.85"), AUTOR, SESSAO, AGORA);
         comanda.fechar(AUTOR, Optional.empty(), Optional.empty(), SESSAO, AGORA);
         assertThatThrownBy(() -> comanda.reabrir(" ", SESSAO))
                 .isInstanceOfSatisfying(

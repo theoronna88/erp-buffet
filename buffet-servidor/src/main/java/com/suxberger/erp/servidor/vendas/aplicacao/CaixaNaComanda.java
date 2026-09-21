@@ -60,8 +60,9 @@ public class CaixaNaComanda {
 
     /** Exige o caixa deste terminal aberto (com o fundo de troco confirmado). */
     public Comanda registrarPagamento(UUID comandaId, FormaPagamento forma, BigDecimal valor) {
-        exigirCaixaAberto("receber pagamentos");
-        return alterar(comandaId, c -> c.registrarPagamento(forma, new Dinheiro(valor), autor(), relogio.instant()));
+        UUID sessao = exigirCaixaAberto("receber pagamentos");
+        return alterar(
+                comandaId, c -> c.registrarPagamento(forma, new Dinheiro(valor), autor(), sessao, relogio.instant()));
     }
 
     public Comanda removerPagamento(UUID comandaId, UUID pagamentoId) {

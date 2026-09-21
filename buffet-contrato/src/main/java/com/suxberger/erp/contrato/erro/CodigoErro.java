@@ -64,6 +64,11 @@ public enum CodigoErro {
     /** O caixa não bateu em alguma forma de pagamento: é preciso justificar. */
     JUSTIFICATIVA_OBRIGATORIA(422),
     CAIXA_AGUARDANDO_APROVACAO(409),
+    /**
+     * Há comanda aberta que impede o fechamento do caixa: pagamento lançado nesta sessão e a comanda não fechou, ou
+     * este é o último caixa aberto do restaurante e ainda há comanda aberta.
+     */
+    CAIXA_COM_COMANDA_ABERTA(422),
 
     // Estoque e produção
     INSUMO_INVALIDO(422),

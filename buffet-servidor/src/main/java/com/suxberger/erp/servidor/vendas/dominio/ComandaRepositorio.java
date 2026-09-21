@@ -15,6 +15,9 @@ public interface ComandaRepositorio {
 
     List<Comanda> abertas();
 
+    /** Comandas abertas com algum pagamento lançado nesta sessão de caixa (dinheiro que ficaria fora do caixa). */
+    List<Comanda> abertasComPagamentoNaSessao(UUID sessaoCaixa);
+
     /** Comandas fechadas na sessão de caixa (as que ainda podem ser reabertas), da mais recente à mais antiga. */
     List<Comanda> fechadasNaSessao(UUID sessaoCaixa);
 

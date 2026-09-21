@@ -13,4 +13,6 @@ interface SessaoDeCaixaRepository extends JpaRepository<SessaoDeCaixa, UUID> {
             UUID terminalId, java.util.Collection<StatusSessaoCaixa> status);
 
     java.util.List<SessaoDeCaixa> findByStatusOrderByFechadaEmAsc(StatusSessaoCaixa status);
+
+    long countByStatus(StatusSessaoCaixa status);
 }

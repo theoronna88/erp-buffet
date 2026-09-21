@@ -38,6 +38,11 @@ class ComandaRepositorioJpa implements ComandaRepositorio {
     }
 
     @Override
+    public List<Comanda> abertasComPagamentoNaSessao(UUID sessaoCaixa) {
+        return jpa.findDistinctByStatusAndPagamentos_SessaoCaixaId(StatusComanda.ABERTA, sessaoCaixa);
+    }
+
+    @Override
     public List<Comanda> fechadasNaSessao(UUID sessaoCaixa) {
         return jpa.findBySessaoCaixaFechamentoIdAndStatusOrderByFechadaEmDesc(sessaoCaixa, StatusComanda.FECHADA);
     }

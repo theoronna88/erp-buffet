@@ -128,8 +128,12 @@ public class Comanda extends EntidadeBase {
     /**
      * Registra um pagamento. Em dinheiro, {@code valorInformado} é o que o cliente entregou: abate até o restante e o
      * excedente vira troco. Nas outras formas, não pode passar do restante.
+     *
+     * @param sessaoCaixa sessão de caixa em que o pagamento foi lançado (para o financeiro bloquear o fechamento do
+     *     caixa se a comanda continuar aberta)
      */
-    public Pagamento registrarPagamento(FormaPagamento forma, Dinheiro valorInformado, Autor autor, Instant quando) {
+    public Pagamento registrarPagamento(
+            FormaPagamento forma, Dinheiro valorInformado, Autor autor, UUID sessaoCaixa, Instant quando) {
         exigirAberta();
         if (!valorInformado.positivo()) {
             throw new ErroNegocioException(CodigoErro.PAGAMENTO_INVALIDO, "Informe um valor maior que zero.");
@@ -141,14 +145,14 @@ public class Comanda extends EntidadeBase {
         Pagamento pagamento;
         if (forma == FormaPagamento.DINHEIRO) {
             Dinheiro aplicado = valorInformado.maiorQue(restante) ? restante : valorInformado;
-            pagamento = new Pagamento(forma, aplicado, valorInformado, autor.operadorId(), quando);
+            pagamento = new Pagamento(forma, aplicado, valorInformado, sessaoCaixa, autor.operadorId(), quando);
         } else {
             if (valorInformado.maiorQue(restante)) {
                 throw new ErroNegocioException(
                         CodigoErro.PAGAMENTO_INVALIDO,
                         "Valor maior que o restante (" + restante + "). Troco só existe em dinheiro.");
             }
-            pagamento = new Pagamento(forma, valorInformado, null, autor.operadorId(), quando);
+            pagamento = new Pagamento(forma, valorInformado, null, sessaoCaixa, autor.operadorId(), quando);
         }
         pagamentos.add(pagamento);
         return pagamento;

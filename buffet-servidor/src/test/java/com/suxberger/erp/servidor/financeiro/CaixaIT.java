@@ -488,6 +488,84 @@ class CaixaIT {
         assertThat(pesar(numero, 200).statusCode()).isEqualTo(201);
     }
 
+    // ---- não fecha o caixa com comanda aberta pendente ----
+
+    @Test
+    void naoConfereNemFechaComPagamentoLancadoNestaSessaoEmComandaAberta() {
+        SessaoCaixa sessao = abrirCaixa("0.00");
+        int numero = numeroLivre();
+        Comanda comanda = comandaDe44e85(numero);
+        pagar(comanda.id(), FormaPagamento.PIX, "44.85");
+
+        HttpResponse<String> conferencia = conferirCaixa(caixa, sessao.id(), contagem("0.00", "0.00"));
+        assertThat(codigo(conferencia)).isEqualTo("CAIXA_COM_COMANDA_ABERTA");
+        assertThat(mensagem(conferencia))
+                .isEqualTo("A comanda " + numero
+                        + " tem pagamento lançado neste caixa e não foi fechada. Feche a comanda (F12) ou remova os"
+                        + " pagamentos antes de fechar o caixa.");
+
+        HttpResponse<String> fechamento = fecharCaixa(sessao.id(), contagem("0.00", "0.00"), null, UUID.randomUUID());
+        assertThat(codigo(fechamento)).isEqualTo("CAIXA_COM_COMANDA_ABERTA");
+        assertThat(sessaoAtual().status()).as("o caixa continua aberto").isEqualTo(StatusSessaoCaixa.ABERTA);
+    }
+
+    @Test
+    void listaOsNumerosDasComandasComPagamentoNestaSessaoEmOrdem() {
+        SessaoCaixa sessao = abrirCaixa("0.00");
+        int menor = numeroLivre();
+        int maior = menor + 1;
+        pagar(comandaDe44e85(maior).id(), FormaPagamento.DINHEIRO, "44.85");
+        pagar(comandaDe44e85(menor).id(), FormaPagamento.CREDITO, "44.85");
+
+        HttpResponse<String> fechamento = fecharCaixa(sessao.id(), contagem("44.85", "44.85"), null, UUID.randomUUID());
+
+        assertThat(codigo(fechamento)).isEqualTo("CAIXA_COM_COMANDA_ABERTA");
+        assertThat(mensagem(fechamento))
+                .startsWith("As comandas " + menor + ", " + maior + " têm pagamento lançado neste caixa");
+    }
+
+    @Test
+    void comOutroCaixaAbertoFechaMesmoComComandaAbertaSemPagamentoDestaSessao() {
+        limparSessoesAbertasEComandasAbertas();
+        SessaoCaixa sessaoA = abrirCaixa("0.00");
+        TerminalDeTeste caixaB = acessos.logado(acessos.novoOperador(CAIXA));
+        abrirCaixaEm(caixaB, "0.00");
+        comandaDe44e85(numeroLivre());
+
+        HttpResponse<String> fechamento = fecharCaixa(sessaoA.id(), contagem("0.00", "0.00"), null, UUID.randomUUID());
+
+        assertThat(fechamento.statusCode()).as(fechamento.body()).isEqualTo(200);
+        assertThat(json.readValue(fechamento.body(), ConferenciaCaixa.class).status())
+                .isEqualTo(StatusSessaoCaixa.FECHADA);
+    }
+
+    @Test
+    void bloqueiaNoUltimoCaixaAbertoComComandaAbertaSemPagamento() {
+        limparSessoesAbertasEComandasAbertas();
+        SessaoCaixa sessao = abrirCaixa("0.00");
+        int numero = numeroLivre();
+        comandaDe44e85(numero);
+
+        HttpResponse<String> fechamento = fecharCaixa(sessao.id(), contagem("0.00", "0.00"), null, UUID.randomUUID());
+
+        assertThat(codigo(fechamento)).isEqualTo("CAIXA_COM_COMANDA_ABERTA");
+        assertThat(mensagem(fechamento))
+                .isEqualTo("Este é o último caixa aberto e ainda há uma comanda aberta (" + numero
+                        + "). Feche ou cancele a comanda antes de fechar o caixa.");
+    }
+
+    @Test
+    void fechaOUltimoCaixaQuandoNaoHaComandasAbertas() {
+        limparSessoesAbertasEComandasAbertas();
+        SessaoCaixa sessao = abrirCaixa("0.00");
+
+        HttpResponse<String> fechamento = fecharCaixa(sessao.id(), contagem("0.00", "0.00"), null, UUID.randomUUID());
+
+        assertThat(fechamento.statusCode()).as(fechamento.body()).isEqualTo(200);
+        assertThat(json.readValue(fechamento.body(), ConferenciaCaixa.class).status())
+                .isEqualTo(StatusSessaoCaixa.FECHADA);
+    }
+
     // ---- apoio ----
 
     private Comanda comandaDe44e85(int numero) {
@@ -528,12 +606,28 @@ class CaixaIT {
     }
 
     private SessaoCaixa abrirCaixa(String fundo) {
+        return abrirCaixaEm(caixa, fundo);
+    }
+
+    private SessaoCaixa abrirCaixaEm(TerminalDeTeste terminal, String fundo) {
         HttpResponse<String> resposta = cliente.post(
                 "/api/v1/caixa/sessoes",
                 json.writeValueAsString(new AbrirSessaoCaixa(new BigDecimal(fundo))),
-                caixa.cabecalhos());
+                terminal.cabecalhos());
         assertThat(resposta.statusCode()).as(resposta.body()).isEqualTo(201);
         return json.readValue(resposta.body(), SessaoCaixa.class);
+    }
+
+    /**
+     * Fecha (via SQL, ignorando as regras de negócio) qualquer sessão de caixa e comanda deixada aberta por outro
+     * teste, para poder testar de forma determinística a regra do "último caixa aberto" (seção 10.5 do plano): o
+     * banco é compartilhado por toda a suíte de testes de integração.
+     */
+    private void limparSessoesAbertasEComandasAbertas() {
+        jdbc.sql("UPDATE financeiro_sessao_caixa SET status = 'FECHADA', fechada_em = now() WHERE status = 'ABERTA'")
+                .update();
+        jdbc.sql("UPDATE vendas_comanda SET status = 'CANCELADA' WHERE status = 'ABERTA'")
+                .update();
     }
 
     private SessaoCaixa sessaoAtual() {
@@ -574,6 +668,13 @@ class CaixaIT {
                 caixa.cabecalhosCom(Cabecalhos.IDEMPOTENCY_KEY, chave.toString()));
     }
 
+    private HttpResponse<String> conferirCaixa(TerminalDeTeste terminal, UUID sessao, List<ValorPorForma> contado) {
+        return cliente.post(
+                "/api/v1/caixa/sessoes/" + sessao + "/conferencia",
+                json.writeValueAsString(new FecharSessaoCaixa(contado, null)),
+                terminal.cabecalhos());
+    }
+
     private HttpResponse<String> aprovar(UUID sessao, AprovarFechamentoCaixa decisao, TerminalDeTeste terminal) {
         return cliente.post(
                 "/api/v1/caixa/sessoes/" + sessao + "/aprovacao",
@@ -605,6 +706,10 @@ class CaixaIT {
 
     private String codigo(HttpResponse<String> resposta) {
         return json.readValue(resposta.body(), ProblemaApi.class).codigo();
+    }
+
+    private String mensagem(HttpResponse<String> resposta) {
+        return json.readValue(resposta.body(), ProblemaApi.class).detail();
     }
 
     private static int numeroLivre() {
