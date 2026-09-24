@@ -134,6 +134,7 @@ class InstalacaoTest {
                 .containsEntry(
                         "buffet.licenca.arquivo", pastas.licenca().toString().replace('\\', '/'))
                 .containsEntry("buffet.acesso.pin-inicial", "1234")
+                .containsEntry("buffet.impressao.modo", "REAL")
                 .containsEntry("buffet.restaurante.nome", "Café & Cia: Asa Sul");
         assertThat(Files.readString(pastas.licenca())).isEqualTo("dados.assinatura\n");
         assertThat(Files.readString(pastas.senhaDoBackup()))

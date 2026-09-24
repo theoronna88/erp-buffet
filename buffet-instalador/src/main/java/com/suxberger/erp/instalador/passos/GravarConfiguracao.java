@@ -9,7 +9,7 @@ import java.time.LocalDate;
 
 /**
  * Grava o arquivo de licença, o {@code servidor.properties} (banco, porta, senha de instalação, licença, PIN do
- * Administrador e logs) e o arquivo de senha do backup; os dois últimos legíveis só pelo sistema e pelos administradores.
+ * Administrador, impressão real e logs) e o arquivo de senha do backup; os dois últimos legíveis só pelo sistema e pelos administradores.
  * O servidor instala a licença do arquivo na primeira subida.
  */
 public class GravarConfiguracao implements Passo {
@@ -49,6 +49,8 @@ public class GravarConfiguracao implements Passo {
                 buffet.atualizacoes.pasta=%s
                 buffet.backup.pasta=%s
                 buffet.acesso.pin-inicial=%s
+                # REAL: os terminais imprimem nas térmicas cadastradas; SIMULADA: grava as impressões em arquivo.
+                buffet.impressao.modo=REAL
                 logging.file.name=%s
                 """.formatted(
                         LocalDate.now(),
