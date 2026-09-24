@@ -122,5 +122,5 @@ Na próxima subida do servidor com o perfil `dev`, os dados de exemplo são recr
 
 ## 9. Limitações desta versão
 
-- Hardware real (Toledo Prix 3, térmicas ESC/POS, A4) ainda não integrado: tudo é simulado.
+- Balança Toledo Prix 3 e impressora A4 reais ainda não integradas. As térmicas ESC/POS (rede e USB-serial) já funcionam: com uma impressora de verdade, suba o servidor com `-Dspring-boot.run.arguments=--buffet.impressao.modo=REAL` e cadastre-a em "Terminais e hardware" (ver `docs/instalacao.md`, *Impressora térmica e gaveta*). A lista de portas COM é a real do computador de cada terminal.
 - Emissão fiscal desativada: cada comanda fechada gera um registro `NAO_EMITIDO`.

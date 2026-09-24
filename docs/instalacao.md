@@ -89,6 +89,26 @@ Faça nesta ordem, parando no primeiro que falhar:
 5. **Queda**: pare o serviço **ErpBuffetServidor** (Serviços do Windows). Os terminais mostram *Servidor indisponível — reconectando…*. Inicie o serviço de novo: eles voltam sozinhos.
 6. **Reinício**: reinicie a máquina do servidor e confira que os dois serviços sobem sozinhos e os terminais reconectam.
 
+### Impressora térmica e gaveta
+
+As térmicas ESC/POS (Epson, Elgin, Bematech, Daruma e compatíveis) recebem os comprovantes direto do terminal, sem passar pela fila de impressão do Windows. Há dois jeitos de ligar:
+
+- **Rede (IP fixo)**: cadastre como *Térmica de rede*, com o IP e a porta **9100**. Dê à impressora um IP fixo (pelo menu dela ou reservando no roteador). Vários caixas podem usar a mesma: quando ela está ocupada com outro caixa, o terminal tenta de novo por até 10 segundos.
+- **USB**: instale o driver do fabricante no modo **porta serial virtual (COM)**. A impressora aparece em *Gerenciador de Dispositivos → Portas (COM e LPT)*, por exemplo `COM4`. Cadastre como *Térmica USB-serial*, escolha o terminal onde ela está ligada e a porta: a lista mostra as portas que aquele PC encontrou ao conectar (abra o terminal depois de ligar a impressora). A velocidade (baud) é a do driver; em porta virtual USB qualquer valor costuma funcionar, e o padrão é 9600.
+
+Em ambos: **colunas** 48 para papel de 80 mm (42 em alguns modelos) e 32 para 58 mm; marque *Cortar papel* se a impressora tem guilhotina e *Tem gaveta* se a gaveta está ligada nela. Depois, no terminal do caixa, aponte o **comprovante** e a **gaveta** para ela.
+
+Confira com **Testar hardware** → *Imprimir teste* (sai uma página em cada térmica do terminal) e *Abrir gaveta*. Se falhar, o motivo aparece na barra de baixo e no log do terminal (`%PROGRAMDATA%\ErpBuffet\logs`):
+
+| Mensagem | O que ver |
+|----------|-----------|
+| *não respondeu: desligada, sem papel, fora da rede ou ocupada* | Impressora ligada? O IP responde a `ping` do caixa? O IP mudou (imprima a página de configuração da impressora)? |
+| *não foi possível abrir a porta COMx* | Cabo USB, impressora ligada, a porta ainda é a mesma no Gerenciador de Dispositivos, nenhum outro programa usando a porta |
+| *a porta COMx não existe neste computador* | O driver não criou a porta: reinstale no modo serial virtual, ou a impressora está cadastrada no terminal errado |
+| Acentos trocados por símbolos | A impressora não está com a página de código PC850 como padrão; ajuste pelo utilitário do fabricante |
+
+O modo de impressão vale para todos os terminais e fica no `servidor.properties`: `buffet.impressao.modo=REAL` (impressoras de verdade, padrão das instalações novas) ou `SIMULADA` (grava as impressões em arquivos, para treinamento). Em instalações anteriores a esta versão a linha não existe e vale `SIMULADA`: acrescente `buffet.impressao.modo=REAL` e reinicie o serviço **ErpBuffetServidor**. Os terminais recebem a mudança sozinhos.
+
 ### O servidor mudou de nome ou de porta
 
 Não é preciso reinstalar nem parear de novo. No terminal, enquanto aparece *Servidor indisponível — reconectando…*, clique em **O servidor mudou de nome? (técnico)**, informe o nome novo (com `:porta` se não for 8080) e a senha de instalação. O terminal confere no servidor novo, grava o endereço e reinicia o aplicativo.

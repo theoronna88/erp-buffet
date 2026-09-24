@@ -13,7 +13,7 @@ import com.suxberger.erp.contrato.ws.SessaoEncerrada;
 import com.suxberger.erp.contrato.ws.TesteHardwareSolicitado;
 import com.suxberger.erp.contrato.ws.TipoMensagem;
 import com.suxberger.erp.hardware.descoberta.DescobertaHardware;
-import com.suxberger.erp.hardware.descoberta.DescobertaHardwareSimulada;
+import com.suxberger.erp.hardware.descoberta.DescobertaHardwareReal;
 import com.suxberger.erp.hardware.descoberta.HardwareEncontrado;
 import com.suxberger.erp.hardware.impressao.DocumentoImpressao;
 import com.suxberger.erp.terminal.api.ClienteApi;
@@ -119,7 +119,7 @@ class Composicao {
     private final VigiaDeInatividade vigia = new VigiaDeInatividade(sessao, Clock.systemUTC());
     private final GerenciadorHardware hardware = new GerenciadorHardware(
             new FabricaPadrao(ArquivoDeConfiguracao.pastaDeDados().resolve("impressoes")));
-    private final DescobertaHardware descoberta = new DescobertaHardwareSimulada();
+    private final DescobertaHardware descoberta = new DescobertaHardwareReal();
 
     private ClienteWs ws;
     private ClienteApi api;

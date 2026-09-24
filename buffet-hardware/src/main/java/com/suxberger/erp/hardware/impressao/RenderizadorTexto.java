@@ -35,7 +35,7 @@ public final class RenderizadorTexto {
         return inicio + " ".repeat(Math.max(colunas - inicio.length() - direita.length(), 1)) + direita;
     }
 
-    private static List<String> quebrar(String texto, int colunas) {
+    static List<String> quebrar(String texto, int colunas) {
         List<String> partes = new ArrayList<>();
         String resto = texto;
         while (resto.length() > colunas) {
@@ -48,7 +48,7 @@ public final class RenderizadorTexto {
         return partes;
     }
 
-    private static String alinhar(String texto, Alinhamento alinhamento, int colunas) {
+    static String alinhar(String texto, Alinhamento alinhamento, int colunas) {
         int sobra = Math.max(colunas - texto.length(), 0);
         return switch (alinhamento) {
             case ESQUERDA -> texto;

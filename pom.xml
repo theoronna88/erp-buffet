@@ -36,6 +36,7 @@
         <javafx.version>25.0.4</javafx.version>
         <atlantafx.version>2.1.0</atlantafx.version>
         <exec-maven-plugin.version>3.6.4</exec-maven-plugin.version>
+        <jserialcomm.version>2.11.4</jserialcomm.version>
         <!-- Só o buffet-servidor tem aplicação Spring Boot para rodar com spring-boot:run -->
         <spring-boot.run.skip>true</spring-boot.run.skip>
     </properties>
@@ -56,6 +57,11 @@
                 <groupId>com.suxberger</groupId>
                 <artifactId>buffet-licenca</artifactId>
                 <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.fazecast</groupId>
+                <artifactId>jSerialComm</artifactId>
+                <version>${jserialcomm.version}</version>
             </dependency>
             <dependency>
                 <groupId>org.openjfx</groupId>
