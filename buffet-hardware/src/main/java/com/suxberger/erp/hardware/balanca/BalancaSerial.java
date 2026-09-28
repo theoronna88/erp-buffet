@@ -10,12 +10,18 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Toledo (Prix 3) no protocolo Prt1, pela porta serial ou pelo adaptador USB-serial (seção 12.1 do plano). Uma thread
- * de plataforma envia {@code ENQ}, espera a resposta até o prazo, interpreta e repete. Sem resposta, entrega
- * {@link LeituraPeso.SemResposta}; depois de algumas falhas seguidas fecha e reabre a porta, o que religa a balança
- * sozinho quando o cabo volta.
+ * Balança pela porta serial ou pelo adaptador USB-serial (seção 12.1 do plano): Toledo (Prix 3) no protocolo Prt1 ou
+ * Urano. Uma thread de plataforma envia {@code ENQ}, espera a resposta até o prazo, interpreta pelo {@link Protocolo}
+ * e repete. Sem resposta, entrega {@link LeituraPeso.SemResposta}; depois de algumas falhas seguidas fecha e reabre a
+ * porta, o que religa a balança sozinho quando o cabo volta.
  */
-public class BalancaToledoPrt1 implements Balanca {
+public class BalancaSerial implements Balanca {
+
+    /** Interpreta os bytes recebidos depois do {@code ENQ}; vazio enquanto a resposta não estiver completa. */
+    @FunctionalInterface
+    public interface Protocolo {
+        Optional<LeituraPeso> interpretar(byte[] bytes, int tamanho);
+    }
 
     /** Porta serial vista pela balança. Existe para os testes trocarem a porta real por uma falsa. */
     public interface Canal extends AutoCloseable {
@@ -36,31 +42,42 @@ public class BalancaToledoPrt1 implements Balanca {
 
     /** Tempos do laço de leitura. */
     public record Tempos(Duration resposta, Duration entreLeituras, Duration antesDeReabrir, int falhasParaReabrir) {
-        public static final Tempos PADRAO =
+        public static final Tempos TOLEDO =
                 new Tempos(Duration.ofMillis(300), Duration.ofMillis(150), Duration.ofSeconds(1), 5);
+
+        /** A Urano demora mais para responder e manda texto mais longo. */
+        public static final Tempos URANO =
+                new Tempos(Duration.ofMillis(800), Duration.ofMillis(150), Duration.ofSeconds(1), 5);
     }
 
-    private static final Logger log = LoggerFactory.getLogger(BalancaToledoPrt1.class);
+    private static final Logger log = LoggerFactory.getLogger(BalancaSerial.class);
 
     private final String porta;
     private final Canal canal;
+    private final Protocolo protocolo;
     private final Tempos tempos;
     private Thread leitor;
     private volatile boolean ativa;
 
-    public BalancaToledoPrt1(String porta, int baud) {
-        this(porta, new CanalSerial(validar(porta), baud), Tempos.PADRAO);
+    public static BalancaSerial toledoPrt1(String porta, int baud) {
+        return new BalancaSerial(porta, new CanalSerial(validar(porta), baud), QuadroPrt1::interpretar, Tempos.TOLEDO);
     }
 
-    public BalancaToledoPrt1(String porta, Canal canal, Tempos tempos) {
+    public static BalancaSerial urano(String porta, int baud) {
+        return new BalancaSerial(
+                porta, new CanalSerial(validar(porta), baud), RespostaUrano::interpretar, Tempos.URANO);
+    }
+
+    public BalancaSerial(String porta, Canal canal, Protocolo protocolo, Tempos tempos) {
         this.porta = porta;
         this.canal = canal;
+        this.protocolo = protocolo;
         this.tempos = tempos;
     }
 
     private static String validar(String porta) {
         if (porta == null || porta.isBlank()) {
-            throw new ErroDeHardware("Balança Toledo sem porta COM configurada.");
+            throw new ErroDeHardware("Balança sem porta COM configurada.");
         }
         return porta.strip();
     }
@@ -69,7 +86,7 @@ public class BalancaToledoPrt1 implements Balanca {
     public synchronized void iniciar(Consumer<LeituraPeso> ouvinte) {
         parar();
         ativa = true;
-        leitor = Thread.ofPlatform().name("balanca-toledo-" + porta).daemon().start(() -> ler(ouvinte));
+        leitor = Thread.ofPlatform().name("balanca-" + porta).daemon().start(() -> ler(ouvinte));
     }
 
     @Override
@@ -133,7 +150,7 @@ public class BalancaToledoPrt1 implements Balanca {
     private boolean abrir() {
         try {
             canal.abrir();
-            log.info("Balança Toledo aberta em {}", porta);
+            log.info("Balança aberta em {}", porta);
             return true;
         } catch (ErroDeHardware e) {
             log.debug("Balança em {}: {}", porta, e.getMessage());
@@ -144,7 +161,7 @@ public class BalancaToledoPrt1 implements Balanca {
     private LeituraPeso pedirPeso() {
         canal.descartarEntrada();
         canal.escrever(new byte[] {QuadroPrt1.ENQ});
-        byte[] recebidos = new byte[64];
+        byte[] recebidos = new byte[256];
         int tamanho = 0;
         long limite = System.nanoTime() + tempos.resposta().toNanos();
         while (tamanho < recebidos.length) {
@@ -153,13 +170,13 @@ public class BalancaToledoPrt1 implements Balanca {
                 break;
             }
             tamanho += canal.ler(recebidos, tamanho, Duration.ofNanos(restante));
-            Optional<LeituraPeso> leitura = QuadroPrt1.interpretar(recebidos, tamanho);
+            Optional<LeituraPeso> leitura = protocolo.interpretar(recebidos, tamanho);
             if (leitura.isPresent()) {
                 return leitura.get();
             }
         }
         if (tamanho > 0) {
-            log.debug("Balança em {}: quadro inválido {}", porta, hex(recebidos, tamanho));
+            log.debug("Balança em {}: resposta inválida {}", porta, hex(recebidos, tamanho));
         }
         return new LeituraPeso.SemResposta();
     }

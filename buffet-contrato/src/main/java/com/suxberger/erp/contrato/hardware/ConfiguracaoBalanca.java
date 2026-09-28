@@ -9,7 +9,7 @@ import java.util.List;
 /**
  * Balança do terminal.
  *
- * @param porta porta serial ({@code COM3}); só para {@code TOLEDO_PRT1}
+ * @param porta porta serial ({@code COM3}); só para {@code TOLEDO_PRT1} e {@code URANO}
  * @param pesosSimuladosGramas só para {@code SIMULADA}: pesos sorteados a cada prato
  * @param semente só para {@code SIMULADA}: {@code null} sorteia de verdade; um número repete a mesma sequência
  * @param chanceErro só para {@code SIMULADA}: probabilidade (0 a 1) de uma leitura de erro

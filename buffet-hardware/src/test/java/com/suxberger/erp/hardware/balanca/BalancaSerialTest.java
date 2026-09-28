@@ -12,13 +12,13 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Test;
 
-class BalancaToledoPrt1Test {
+class BalancaSerialTest {
 
-    private static final BalancaToledoPrt1.Tempos RAPIDO =
-            new BalancaToledoPrt1.Tempos(Duration.ofMillis(20), Duration.ofMillis(1), Duration.ofMillis(5), 3);
+    private static final BalancaSerial.Tempos RAPIDO =
+            new BalancaSerial.Tempos(Duration.ofMillis(20), Duration.ofMillis(1), Duration.ofMillis(5), 3);
 
     /** Balança falsa: responde a cada ENQ com a próxima resposta do roteiro, em pedaços para simular a serial. */
-    private static final class CanalFalso implements BalancaToledoPrt1.Canal {
+    private static final class CanalFalso implements BalancaSerial.Canal {
 
         final Deque<String> respostas = new ArrayDeque<>();
         final AtomicInteger aberturas = new AtomicInteger();
@@ -89,7 +89,7 @@ class BalancaToledoPrt1Test {
         canal.respostas.addAll(List.of("\u0002IIIII\u0003", "\u000200520\u0003", "\u000200000\u0003"));
         List<LeituraPeso> recebidas = new CopyOnWriteArrayList<>();
 
-        try (BalancaToledoPrt1 balanca = new BalancaToledoPrt1("COM3", canal, RAPIDO)) {
+        try (BalancaSerial balanca = new BalancaSerial("COM3", canal, QuadroPrt1::interpretar, RAPIDO)) {
             balanca.iniciar(recebidas::add);
             esperar(() -> recebidas.size() >= 3);
         }
@@ -99,11 +99,25 @@ class BalancaToledoPrt1Test {
     }
 
     @Test
+    void uranoLeTextoSemQuadro() throws InterruptedException {
+        CanalFalso canal = new CanalFalso();
+        canal.respostas.addAll(List.of("   PESO: 0,520kg", " * PESO: 0,520kg"));
+        List<LeituraPeso> recebidas = new CopyOnWriteArrayList<>();
+
+        try (BalancaSerial balanca = new BalancaSerial("COM3", canal, RespostaUrano::interpretar, RAPIDO)) {
+            balanca.iniciar(recebidas::add);
+            esperar(() -> recebidas.size() >= 2);
+        }
+
+        assertThat(recebidas.subList(0, 2)).containsExactly(new LeituraPeso.Instavel(), new LeituraPeso.Estavel(520));
+    }
+
+    @Test
     void semRespostaSeguidaReabreAPorta() throws InterruptedException {
         CanalFalso canal = new CanalFalso();
         List<LeituraPeso> recebidas = new CopyOnWriteArrayList<>();
 
-        try (BalancaToledoPrt1 balanca = new BalancaToledoPrt1("COM3", canal, RAPIDO)) {
+        try (BalancaSerial balanca = new BalancaSerial("COM3", canal, QuadroPrt1::interpretar, RAPIDO)) {
             balanca.iniciar(recebidas::add);
             esperar(() -> canal.aberturas.get() >= 2);
         }
@@ -117,7 +131,7 @@ class BalancaToledoPrt1Test {
         canal.desconectado = true;
         List<LeituraPeso> recebidas = new CopyOnWriteArrayList<>();
 
-        try (BalancaToledoPrt1 balanca = new BalancaToledoPrt1("COM3", canal, RAPIDO)) {
+        try (BalancaSerial balanca = new BalancaSerial("COM3", canal, QuadroPrt1::interpretar, RAPIDO)) {
             balanca.iniciar(recebidas::add);
             esperar(() -> recebidas.size() >= 2);
             assertThat(recebidas).allMatch(l -> l instanceof LeituraPeso.SemResposta);
@@ -134,7 +148,7 @@ class BalancaToledoPrt1Test {
     void pararEncerraAsLeituras() throws InterruptedException {
         CanalFalso canal = new CanalFalso();
         List<LeituraPeso> recebidas = new CopyOnWriteArrayList<>();
-        BalancaToledoPrt1 balanca = new BalancaToledoPrt1("COM3", canal, RAPIDO);
+        BalancaSerial balanca = new BalancaSerial("COM3", canal, QuadroPrt1::interpretar, RAPIDO);
         balanca.iniciar(recebidas::add);
         esperar(() -> !recebidas.isEmpty());
 

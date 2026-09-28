@@ -206,6 +206,7 @@ public class GerenciadorHardware implements AutoCloseable {
         return switch (balanca.tipo()) {
             case SIMULADA -> "Balança simulada";
             case TOLEDO_PRT1 -> "Toledo Prt1 em " + balanca.porta();
+            case URANO -> "Urano em " + balanca.porta();
             case NENHUMA -> "Nenhuma";
         };
     }

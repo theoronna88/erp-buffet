@@ -85,7 +85,7 @@ public class ConfiguracaoDeTerminalService {
     private void validar(UUID terminalId, ConfiguracaoHardware configuracao) {
         var balanca = configuracao.balanca();
         exigir(
-                balanca.tipo() == TipoBalanca.TOLEDO_PRT1
+                balanca.tipo().serial()
                         && (balanca.porta() == null || balanca.porta().isBlank()),
                 "Informe a porta serial da balança.");
         exigir(
