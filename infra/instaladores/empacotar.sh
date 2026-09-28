@@ -14,6 +14,11 @@ WINSW_VERSAO="2.12.0"
 RAIZ="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$RAIZ"
 
+# Cada build do CI ganha versão própria (BUFFET_VERSAO=1.0.<número do run>): o terminal compara com a do instalador
+# publicado no servidor para se atualizar sozinho, e o instalador do Windows troca a versão anterior sem desinstalar.
+if [ -n "${BUFFET_VERSAO:-}" ]; then
+  ./mvnw -q versions:set -DnewVersion="$BUFFET_VERSAO" -DgenerateBackupPoms=false -DprocessAllModules=true
+fi
 VERSAO_POM="$(./mvnw -q help:evaluate -Dexpression=project.version -DforceStdout)"
 # jpackage aceita só números (1.2.3): 1.0.0-SNAPSHOT vira 1.0.0.
 VERSAO_NUMERICA="${VERSAO_POM%%-*}"

@@ -20,23 +20,29 @@ public class ConectorServidor implements Conector {
     private final Consumer<ConfiguracaoDoTerminal> aoReceberConfiguracao;
     private final String versaoDoTerminal;
     private final Consumer<VersaoDoSistema> aoPrecisarAtualizar;
+    private final Consumer<VersaoDoSistema> aoHaverAtualizacao;
 
     public ConectorServidor(ClienteApi api, ClienteWs ws, Consumer<ConfiguracaoDoTerminal> aoReceberConfiguracao) {
-        this(api, ws, aoReceberConfiguracao, VersaoDoSistema.DESENVOLVIMENTO, versao -> {});
+        this(api, ws, aoReceberConfiguracao, VersaoDoSistema.DESENVOLVIMENTO, versao -> {}, versao -> {});
     }
 
-    /** @param aoPrecisarAtualizar chamado quando o servidor não aceita a versão deste terminal */
+    /**
+     * @param aoPrecisarAtualizar chamado quando o servidor não aceita a versão deste terminal
+     * @param aoHaverAtualizacao chamado quando a versão é aceita, mas o servidor tem um instalador mais novo
+     */
     public ConectorServidor(
             ClienteApi api,
             ClienteWs ws,
             Consumer<ConfiguracaoDoTerminal> aoReceberConfiguracao,
             String versaoDoTerminal,
-            Consumer<VersaoDoSistema> aoPrecisarAtualizar) {
+            Consumer<VersaoDoSistema> aoPrecisarAtualizar,
+            Consumer<VersaoDoSistema> aoHaverAtualizacao) {
         this.api = api;
         this.ws = ws;
         this.aoReceberConfiguracao = aoReceberConfiguracao;
         this.versaoDoTerminal = versaoDoTerminal;
         this.aoPrecisarAtualizar = aoPrecisarAtualizar;
+        this.aoHaverAtualizacao = aoHaverAtualizacao;
     }
 
     @Override
@@ -49,6 +55,9 @@ public class ConectorServidor implements Conector {
             aoPrecisarAtualizar.accept(versao);
             throw new ServidorIndisponivelException(
                     "Versão " + versaoDoTerminal + " incompatível com o servidor " + versao.servidor(), null);
+        }
+        if (versao.temAtualizacaoPara(versaoDoTerminal)) {
+            aoHaverAtualizacao.accept(versao);
         }
         ConfiguracaoDoTerminal configuracao;
         try {

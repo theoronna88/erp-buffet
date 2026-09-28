@@ -35,6 +35,8 @@ jobs:
           wix extension add --global WixToolset.UI.wixext/5.0.2
 
       - name: Empacotar
+        env:
+          BUFFET_VERSAO: "1.0.${{ github.run_number }}"
         run: infra/instaladores/empacotar.sh "${{ github.event.inputs.postgresql || '17.6-1' }}"
 
       - uses: actions/upload-artifact@v4

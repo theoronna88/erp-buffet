@@ -59,6 +59,21 @@ public class Atualizacao {
                     + servidor.servidor() + " do servidor. Chame o técnico.");
             return;
         }
+        instalar(servidor, true);
+    }
+
+    /**
+     * Chamado pela reconexão quando o terminal é compatível, mas o servidor tem um instalador mais novo. Sem instalador
+     * ou fora do Windows, não faz nada; se falhar, o terminal segue na versão atual.
+     */
+    public void disponivel(VersaoDoSistema servidor) {
+        if (servidor.instaladorDoTerminal() == null || !podeInstalar) {
+            return;
+        }
+        instalar(servidor, false);
+    }
+
+    private void instalar(VersaoDoSistema servidor, boolean obrigatoria) {
         if (!emAndamento.compareAndSet(false, true)) {
             return;
         }
@@ -71,7 +86,7 @@ public class Atualizacao {
         } catch (Exception e) {
             log.warn("Atualização automática falhou", e);
             emAndamento.set(false);
-            avisar("A atualização automática falhou (" + e.getMessage() + "). Chame o técnico.");
+            avisar(obrigatoria ? "A atualização automática falhou (" + e.getMessage() + "). Chame o técnico." : "");
         }
     }
 

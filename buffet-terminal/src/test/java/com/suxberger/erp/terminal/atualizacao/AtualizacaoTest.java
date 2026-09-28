@@ -78,4 +78,33 @@ class AtualizacaoTest {
         atualizacao.necessaria(COM_INSTALADOR);
         assertThat(executados).hasSize(1);
     }
+
+    @Test
+    void atualizacaoDisponivelBaixaEExecuta() {
+        Atualizacao atualizacao = atualizacao(true);
+
+        atualizacao.disponivel(COM_INSTALADOR);
+
+        assertThat(executados).containsExactly(Path.of("/tmp", "ErpBuffet-Terminal-1.1.0.exe"));
+    }
+
+    @Test
+    void atualizacaoDisponivelQueFalhaNaoBloqueiaOTerminal() {
+        Atualizacao atualizacao = atualizacao(true);
+        falhaNoDownload = new RuntimeException("rede");
+
+        atualizacao.disponivel(COM_INSTALADOR);
+
+        assertThat(atualizacao.mensagemProperty().get()).isEmpty();
+    }
+
+    @Test
+    void atualizacaoDisponivelForaDoWindowsNaoFazNada() {
+        Atualizacao atualizacao = atualizacao(false);
+
+        atualizacao.disponivel(COM_INSTALADOR);
+
+        assertThat(baixados).isEmpty();
+        assertThat(atualizacao.mensagemProperty().get()).isEmpty();
+    }
 }

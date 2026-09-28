@@ -228,7 +228,8 @@ class Composicao {
                     Platform.runLater(() -> aplicar(recebida, navegador));
                 },
                 VersaoApp.atual(),
-                atualizacao::necessaria));
+                atualizacao::necessaria,
+                atualizacao::disponivel));
 
         TelaReconexao reconexao = new TelaReconexao(
                 monitor,
