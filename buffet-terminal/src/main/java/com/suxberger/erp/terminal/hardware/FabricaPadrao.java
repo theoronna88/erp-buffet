@@ -6,6 +6,7 @@ import com.suxberger.erp.contrato.hardware.ModoImpressao;
 import com.suxberger.erp.hardware.ErroDeHardware;
 import com.suxberger.erp.hardware.balanca.Balanca;
 import com.suxberger.erp.hardware.balanca.BalancaSimulada;
+import com.suxberger.erp.hardware.balanca.BalancaToledoPrt1;
 import com.suxberger.erp.hardware.balanca.CicloDePesagemSimulado;
 import com.suxberger.erp.hardware.impressao.ImpressoraA4;
 import com.suxberger.erp.hardware.impressao.ImpressoraA4Arquivo;
@@ -16,9 +17,9 @@ import java.nio.file.Path;
 import java.time.Duration;
 
 /**
- * Cria os dispositivos da configuração. Térmicas reais: ESC/POS por rede (IP fixo) ou pela porta COM do driver USB.
- * A balança Toledo Prt1 e a A4 real ainda não estão integradas: configurá-las resulta em estado de erro, sem derrubar
- * o aplicativo.
+ * Cria os dispositivos da configuração. Balança Toledo Prt1 pela porta serial; térmicas reais: ESC/POS por rede (IP
+ * fixo) ou pela porta COM do driver USB. A A4 real ainda não está integrada: configurá-la resulta em estado de erro,
+ * sem derrubar o aplicativo.
  */
 public class FabricaPadrao implements FabricaDeDispositivos {
 
@@ -42,7 +43,7 @@ public class FabricaPadrao implements FabricaDeDispositivos {
                                 configuracao.chanceErro(),
                                 CicloDePesagemSimulado.Duracoes.PADRAO),
                         Duration.ofMillis(configuracao.intervaloLeituraMs()));
-            case TOLEDO_PRT1 -> throw new ErroDeHardware("Balança Toledo Prt1 ainda não integrada nesta versão.");
+            case TOLEDO_PRT1 -> new BalancaToledoPrt1(configuracao.porta(), configuracao.baud());
             case NENHUMA -> throw new IllegalArgumentException("Sem balança configurada");
         };
     }
