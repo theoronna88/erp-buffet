@@ -271,6 +271,24 @@ class InstalacaoTest {
     }
 
     @Test
+    void instaladorAntigoPresoNaoInterrompeAAtualizacao() throws Exception {
+        Pastas pastas = Pastas.simuladas(base);
+        Files.createDirectories(base.resolve("pacote/terminal"));
+        Files.writeString(base.resolve("pacote/terminal/ErpBuffet-Terminal-1.0.1.exe"), "v2");
+        Files.createDirectories(pastas.atualizacoes());
+        Files.writeString(pastas.atualizacoes().resolve("ErpBuffet-Terminal-1.0.0.exe"), "v1");
+        pastas.atualizacoes().toFile().setWritable(false);
+        try {
+            new PublicarInstaladorDoTerminal().executar(contexto(executor));
+        } finally {
+            pastas.atualizacoes().toFile().setWritable(true);
+        }
+
+        assertThat(registro)
+                .anyMatch(linha -> linha.startsWith("AVISO: a atualização dos terminais não foi publicada"));
+    }
+
+    @Test
     void atualizacaoDeInstalacaoAntigaGanhaAPastaDeAtualizacoes() throws Exception {
         Pastas pastas = Pastas.simuladas(base);
         Files.createDirectories(pastas.configuracao());
